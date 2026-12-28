@@ -2,51 +2,57 @@
 
 ## Binding requirements
 
-Technical Specification v2.2 section 6.3 defines the unified authentication requirement:
+Technical Specification v2.2 section 6.3 requires central authentication, an HttpOnly/Secure JWT cookie scoped to the parent domain, Nginx `auth_request`, and no second login when switching between Discovery & Leads and Campaigns. `MASTER_ENCRYPTION_KEY` remains a bootstrap secret used for AES-256-GCM encryption. First-run `/setup` permanently locks after the first admin is created.
 
-- A central authentication gateway serves the LeadPulse applications.
-- Successful login issues an HttpOnly, Secure JWT cookie scoped to the production parent domain.
-- Nginx uses `auth_request` against the central authentication endpoint.
-- Moving between Discovery & Leads and Campaigns must not require a second login.
-- `MASTER_ENCRYPTION_KEY` is loaded from the bootstrap `.env` and used for AES-256-GCM credential/API-key encryption.
-- On first run, `/setup` guides initial admin creation and permanently locks once the first admin exists.
-- Ongoing admin user management belongs under `/settings/users`.
+Production hosts:
+- LeadPulse: `https://leadpulse.uk`
+- Campaigns: `https://campaigns.leadpulse.uk`
+- Shared cookie domain: `.leadpulse.uk`
 
-The production-domain target is `leadspulse.uk`; the application production cookie scope is configured for that domain. The cookie domain must be kept aligned with any future first-party subdomains used by Discovery and Campaigns.
+The application must set and clear the same parent-domain cookie; production attributes are HttpOnly, Secure, SameSite=Lax and Path=/.
 
-The approved CTO database decision also requires one persistent application PostgreSQL database. The older separate Listmonk database example in the handoff is superseded by that decision; do not create a second database.
+## Approved PostgreSQL topology
 
-## Implementation boundary
+There is **one existing production PostgreSQL server (currently PostgreSQL 17.12)**. Do not deploy a second PostgreSQL server/container and do not create staging or development databases.
+
+That one server hosts two separately isolated logical databases:
+- `leadpulse_uk` — LeadPulse application database.
+- `listmonk` — dedicated Listmonk application database.
+
+Listmonk uses a dedicated restricted login role with only the privileges required on the `listmonk` database. It is not a superuser and has no CREATEDB, CREATEROLE or replication privileges; it has no access to `leadpulse_uk`. Do not reuse LeadPulse credentials. Database/role provisioning and Listmonk migrations are separately reviewed operations. Migrations 002/003 never create databases or roles.
+
+The Listmonk database is logical isolation on the existing server, not another server, container or environment.
+
+## Authentication and proxy boundary
 
 - LeadPulse is the identity/session authority.
-- Campaigns must use the central authentication gateway and shared parent-domain session as specified.
-- Nginx must validate protected Campaigns requests through `auth_request`.
-- Listmonk's API credential is a server-to-server integration secret, not an end-user login substitute.
-- The exact Listmonk integration mechanism, session behavior and compatibility with the required Nginx authentication boundary must be verified against the pinned Listmonk release and the source specification before implementation.
-- Do not assume OIDC, proxy credential injection, or any other mechanism unless explicitly approved against the source documents.
-- Prove Listmonk database schema/migration compatibility with the single approved PostgreSQL database before any database/runtime changes.
+- Nginx validates protected Campaigns requests using `auth_request` against LeadPulse's DB-backed session endpoint.
+- The subrequest forwards the browser's `leadpulse_session` cookie. A 2xx authorizes; 401 rejects; 5xx fails closed.
+- Listmonk's API credential is server-to-server only, not an end-user login substitute.
+- Nginx perimeter authentication does not itself prove that Listmonk's own login UI is transparently SSO-integrated. Verify the pinned Listmonk release's UI/session behavior before enabling Campaigns for users.
+- Verify Listmonk redirects, static assets, API calls and URL/base-path behavior on `campaigns.leadpulse.uk`.
+- Listmonk binds to loopback/internal networking only; port 9000 is never public.
+- No OIDC, credential injection, frontend patch or custom Listmonk build is assumed.
 
-## Compatibility and acceptance gate — not verified
+## Prepared configuration and health contract
 
-1. One successful central LeadPulse login grants access to Discovery and Campaigns without a second login.
-2. Nginx `auth_request` validates protected Campaigns requests.
-3. Cookie scope and security attributes match the specification.
-4. Logout, expiry, deactivation and session revocation behavior are tested across both applications.
-5. Direct access to a protected Listmonk upstream is blocked.
-6. `/campaigns` path routing, assets, APIs and redirects work with the exact deployed Listmonk version and configured base URL.
-7. Listmonk schema/migrations coexist with the single approved database and existing ownership/grants.
-8. No second end-user password authority is introduced.
+- Nginx review templates: `deploy/nginx/leadpulse.uk.conf.template`, `deploy/nginx/campaigns.leadpulse.uk.conf.template`, and `deploy/nginx/leadpulse-auth.conf.template`.
+- `/api/health` is process liveness and does not depend on PostgreSQL.
+- `/api/ready` checks PostgreSQL connectivity and presence of `users`, `user_sessions`, and `login_attempt_limits`; it returns only generic status.
+- Login, logout, session introspection, first-run setup and health endpoints are explicit public Nginx exceptions. Other API routes are protected by `auth_request`.
+- Templates require FASTPANEL-specific review and are not installed.
 
-If the documented requirements cannot be met by the pinned Listmonk release, stop and present evidence-backed options to the CTO. Do not invent a replacement authentication architecture.
+## Migration review
 
-## Current implementation status (2026-12-28)
+- `002_auth_and_sessions.sql`: creates `users` and `user_sessions`, role constraint, FK, revocation flag and session index.
+- `003_login_rate_limits.sql`: creates `login_attempt_limits`, non-negative counter constraint and update-time index.
+- `IF NOT EXISTS` prevents duplicate-object errors but does not repair incompatible pre-existing definitions.
+- Neither migration creates databases, roles, grants, extensions or servers.
+- Apply 002 before 003, only to `leadpulse_uk`, after backup, schema-drift and ownership/grant review.
+- Full static review: `docs/MIGRATION_REVIEW_002_003.md`.
 
-- LeadPulse central users and DB-backed sessions: implemented on PR #3; CI passed, review pending.
-- Parent-domain cookie: implemented on PR #3; application cookie scope updated for `leadspulse.uk` on this branch; proxy integration verification pending.
-- PostgreSQL account lockout: implemented and integration-tested on ephemeral PostgreSQL 17.
-- Nginx `auth_request`: not implemented.
-- Unified Campaigns authentication: not verified against the pinned Listmonk release.
-- `/campaigns` path proxy: not verified.
-- Single-database Listmonk compatibility: not verified.
+## Gate 1 — ON HOLD
 
-No production migration, Nginx change, Listmonk configuration change or deployment is authorized by this branch.
+Acceptance requires evidence for parent-domain cookie set/clear, protected API 401 behavior, auth_request pass/reject/fail-closed behavior, shared UI access, AES-256-GCM and secret redaction, liveness/readiness separation, logical Listmonk DB isolation, TLS and route/asset/API behavior. CTO must explicitly accept Gate 1 before any PR merge or later gate.
+
+No production database, Nginx, DNS, Listmonk or application runtime changes are authorized by this preparation branch.
