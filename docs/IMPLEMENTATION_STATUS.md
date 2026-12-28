@@ -4,7 +4,7 @@ Updated with each implementation PR. Statuses require evidence; code presence al
 
 | Gate | Scope | Status | Evidence |
 |---|---|---|---|
-| 1 | Central authentication, first-admin lock, session JWT/cookie, AES-256-GCM, API 401 | IN PROGRESS | PR #7 CI run 52311263243 passed unit tests, typecheck, production build and disposable PostgreSQL integration on commit 4cda4011; expanded negative-case session tests are pending CI |
+| 1 | Central authentication, first-admin lock, session JWT/cookie, AES-256-GCM, API 401 | IN PROGRESS | PR #7 CI run 52311263243 passed unit tests, typecheck, production build and disposable PostgreSQL integration on commit 4cda4011; expanded negative-case session tests require CI signing-key configuration; corrected on PR #9 follow-up commit and awaiting rerun |
 | 2 | Record-driven discovery, claims/leases, suppression, website-first seeds, query rules and fallback | NOT STARTED | — |
 | 3 | Crawling, document extraction and SSRF guard | NOT STARTED | — |
 | 4 | Scrubbing, verification and enrichment | NOT STARTED | — |
