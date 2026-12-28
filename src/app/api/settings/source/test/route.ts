@@ -12,7 +12,8 @@ export async function POST(request: NextRequest) {
   const pool = createDatabasePool();
   try {
     const user = await authenticateRequest(pool, request.headers.get('cookie'));
-    if (user?.role !== 'admin') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (user.role !== 'admin') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     const stored = await pool.query('SELECT source_db_engine, source_db_host, source_db_port, source_db_name, source_db_schema, source_db_table, source_db_user, source_db_pass_enc, source_db_ssl FROM system_settings WHERE id = 1');
     if (stored.rowCount !== 1) return NextResponse.json({ error: 'Settings are not initialized' }, { status: 503 });
     const config = stored.rows[0];
