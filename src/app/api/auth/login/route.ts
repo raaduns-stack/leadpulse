@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { createDatabasePool } from '../../../../db.js';
-import { sessionCookie, signSession, verifyPassword } from '../../../../security.js';
+import { createDatabasePool } from '../../../../db';
+import { sessionCookie, signSession, verifyPassword } from '../../../../security';
 
 export const runtime = 'nodejs';
 
