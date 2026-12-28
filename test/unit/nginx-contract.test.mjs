@@ -5,8 +5,8 @@ import { readFile } from 'node:fs/promises';
 const read = (name) => readFile(new URL(`../../deploy/nginx/${name}`, import.meta.url), 'utf8');
 
 test('LeadPulse TLS template protects non-public API routes with auth_request', async () => {
-  const config = await read('leadpulse.uk.conf.template');
-  assert.match(config, /server_name leadpulse\.uk www\.leadpulse\.uk/);
+  const config = await read('leadspulse.uk.conf.template');
+  assert.match(config, /server_name leadspulse\.uk www\.leadspulse\.uk/);
   assert.match(config, /listen 443 ssl http2/);
   assert.match(config, /location \^~ \/api\//);
   assert.match(config, /auth_request \/_leadpulse_auth/);
@@ -16,8 +16,8 @@ test('LeadPulse TLS template protects non-public API routes with auth_request', 
 });
 
 test('Campaigns TLS template authenticates before proxying to loopback Listmonk', async () => {
-  const config = await read('campaigns.leadpulse.uk.conf.template');
-  assert.match(config, /server_name campaigns\.leadpulse\.uk/);
+  const config = await read('campaigns.leadspulse.uk.conf.template');
+  assert.match(config, /server_name campaigns\.leadspulse\.uk/);
   assert.match(config, /listen 443 ssl http2/);
   assert.match(config, /auth_request \/_leadpulse_auth/);
   assert.match(config, /127\.0\.0\.1:9000/);
