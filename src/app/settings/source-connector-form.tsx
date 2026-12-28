@@ -88,8 +88,18 @@ export default function SourceConnectorForm() {
       const response = await fetch('/api/settings/source/test', { method: 'POST' });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Connection test failed');
-      setColumns(data.columns as string[]);
-      setMessage(`Connected to ${data.engine}; discovered ${data.columns.length} columns. Configure the mapping below.`);
+      const discovered = data.columns as string[];
+      setColumns(discovered);
+      const tokens = ['id', 'company', 'website', 'email', 'firstname', 'lastname', 'title', 'industry', 'city', 'company_city', 'country', 'linkedin', 'employees'];
+      const byLowerName = new Map(discovered.map(column => [column.toLowerCase(), column]));
+      const suggested = { ...config.fieldMapping };
+      for (const token of tokens) {
+        const exactColumn = byLowerName.get(token);
+        if (exactColumn) suggested[token] = exactColumn;
+      }
+      update('fieldMapping', suggested);
+      setMappingText(JSON.stringify(suggested, null, 2));
+      setMessage(`Connected to ${data.engine}; discovered ${discovered.length} columns. Exact-name field mappings were populated where available.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Connection test failed');
     } finally {
