@@ -92,3 +92,44 @@ test('concurrent first-admin setup permits exactly one administrator', async () 
     await pool.end();
   }
 });
+
+test('database-backed authentication rejects revoked and expired sessions', async () => {
+  assert.ok(process.env.DATABASE_URL, 'CI DATABASE_URL must point to the disposable PostgreSQL service');
+  process.env.MASTER_ENCRYPTION_KEY = Buffer.alloc(32, 9).toString('base64');
+  const { authenticateRequest } = await import('../../src/auth.ts');
+  const { sessionCookie, signSession } = await import('../../src/security.ts');
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2, connectionTimeoutMillis: 5000 });
+  const suffix = randomUUID();
+  const email = `ci-session-${suffix}@example.invalid`;
+  const sessionIds = [randomUUID(), randomUUID(), randomUUID()];
+  let userId;
+  try {
+    const user = await pool.query(
+      "INSERT INTO users (email, password_hash, role) VALUES ($1, 'ci-only-hash', 'admin') RETURNING id",
+      [email],
+    );
+    userId = user.rows[0].id;
+    await pool.query(
+      `INSERT INTO user_sessions (id, user_id, expires_at, revoked)
+       VALUES ($1, $4, NOW() + INTERVAL '1 hour', FALSE),
+              ($2, $4, NOW() + INTERVAL '1 hour', TRUE),
+              ($3, $4, NOW() - INTERVAL '1 minute', FALSE)`,
+      [...sessionIds, userId],
+    );
+
+    const validToken = signSession(String(userId), sessionIds[0], 'readonly');
+    const revokedToken = signSession(String(userId), sessionIds[1], 'admin');
+    const expiredToken = signSession(String(userId), sessionIds[2], 'admin');
+    assert.deepEqual(
+      await authenticateRequest(pool, sessionCookie(validToken)),
+      { id: String(userId), email, role: 'admin' },
+      'database role is authoritative over the JWT role claim',
+    );
+    assert.equal(await authenticateRequest(pool, sessionCookie(revokedToken)), null);
+    assert.equal(await authenticateRequest(pool, sessionCookie(expiredToken)), null);
+    assert.equal(await authenticateRequest(pool, null), null);
+  } finally {
+    if (userId !== undefined) await pool.query('DELETE FROM users WHERE id = $1', [userId]).catch(() => undefined);
+    await pool.end();
+  }
+});
