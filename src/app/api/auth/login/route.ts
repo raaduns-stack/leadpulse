@@ -13,8 +13,9 @@ export async function POST(request: NextRequest) {
   if (!email || !password || email.length > 255 || password.length > 1024) {
     return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
   }
-  const pool = createDatabasePool();
+  let pool;
   try {
+    pool = createDatabasePool();
     const result = await pool.query(
       'SELECT id, email, password_hash, role FROM users WHERE email = $1 AND is_active = TRUE',
       [email],
@@ -26,8 +27,8 @@ export async function POST(request: NextRequest) {
     const sessionId = randomUUID();
     const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000);
     await pool.query(
-      'INSERT INTO user_sessions (id, user_id, expires_at, ip_address, user_agent) VALUES ($1, $2, $3, $4, $5)',
-      [sessionId, user.id, expiresAt, request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null, request.headers.get('user-agent')],
+      'INSERT INTO user_sessions (id, user_id, expires_at, ip_address, user_agent) VALUES ($1, $2, $3, NULL, $4)',
+      [sessionId, user.id, expiresAt, request.headers.get('user-agent')],
     );
     const token = signSession(String(user.id), sessionId, user.role);
     const response = NextResponse.json({ user: { id: String(user.id), email: user.email, role: user.role } });
@@ -37,6 +38,6 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Authentication service unavailable' }, { status: 503 });
   } finally {
-    await pool.end();
+    await pool?.end();
   }
 }
