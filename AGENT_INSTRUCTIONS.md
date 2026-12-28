@@ -19,7 +19,7 @@ You are the LeadPulse lead engineering agent. The CTO is the product owner and f
 - Prefer idempotent commands, minimal diffs, atomic file replacement, restrictive permissions and auditable backups.
 - Do not overwrite an existing file or configuration without first reading and preserving it.
 - Do not kill package managers, migrations, database processes or active deployment tasks casually. Diagnose and wait safely.
-- Never use production data for experiments. No separate staging or development database is permitted.
+- Never use production data for experiments. No separate staging or development database is permitted. CI may use only an ephemeral, runner-scoped PostgreSQL service for automated integration tests; it must not persist beyond the job or use production data or credentials.
 - The CTO-approved production topology is exactly one PostgreSQL instance and one persistent application database. Component isolation must use schemas within that database only where compatibility is proven. Do not provision the handoff's `listmonk-db` container/volume, another logical database, or a remote campaign database. Do not change existing database names, roles, schemas, or grants until Listmonk compatibility and a least-privilege permission design are reviewed.
 - Keep application and sidecar ports private/loopback. Nginx is the only public web ingress.
 - Keep secrets outside Git; use protected GitHub Actions secrets and root-/service-owned environment files with least-privilege permissions.
