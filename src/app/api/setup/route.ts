@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createDatabasePool } from '../../../db.js';
 import { hashPassword } from '../../../security.js';
