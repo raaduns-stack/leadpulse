@@ -128,9 +128,13 @@ Known draft drift to reconcile against real code: dashboard name `web-dashboard`
 - Open PR #1's `.github/workflows/ci.yml` defines an ephemeral PostgreSQL 17 service named `leadpulse_ci` on a GitHub-hosted CI runner for integration tests. It is runner-scoped and disposable, is not a production/staging/development database, and must never connect to or use production data or credentials. This CI-only test service is distinct from persistent application infrastructure.
 - No database provisioning, migration, container startup, PM2 process creation, or production deployment is authorized by this documentation update. Compatibility checks must pass first.
 
-## 10. Source documents
+## 10. Source documents and living Markdown references
 
-1. **Engineering specification for LeadPulse (CrawlForge).pdf** — supplied PDF artifact of Technical Specification v2.2; product scope, architecture, data pipeline, security, integrations, deployment and acceptance gates.
-2. **LeadPulse (CrawlForge) - Engineering Handoff Pack v2.2.pdf** — supplied PDF artifact of the v2.2 handoff pack; deployment choices, service contracts, Docker topology and operational handoff. The supplied project artifact is a PDF export; the original Drive authoring format was not independently verified.
+The two supplied v2.2 PDFs have been represented in the repository as maintained Markdown engineering baselines:
 
-These supplied PDF artifacts are the detailed technical references. This file records later CTO decisions and verified server audit findings without silently rewriting the specifications.
+1. **Technical Specification v2.2** — original source: `Engineering specification for LeadPulse (CrawlForge).pdf`; living repository document: [`docs/TECHNICAL_SPECIFICATION_V2.2.md`](docs/TECHNICAL_SPECIFICATION_V2.2.md). Covers product scope, architecture, data pipeline, security, integrations, deployment and acceptance gates.
+2. **Engineering Handoff Pack v2.2** — original source: `LeadPulse (CrawlForge) - Engineering Handoff Pack v2.2.pdf`; living repository document: [`docs/ENGINEERING_HANDOFF_V2.2.md`](docs/ENGINEERING_HANDOFF_V2.2.md). Covers schema/migration areas, runtime/environment contracts, Docker sidecars, service interfaces and operational handoff.
+
+**Maintenance rule:** update the relevant Markdown section as code is implemented. Use the status values `NOT STARTED`, `IN PROGRESS`, `IMPLEMENTED`, `VERIFIED`, `BLOCKED` and `SUPERSEDED`; attach PR/commit, code path, migration, test and verification evidence. A requirement is not `VERIFIED` merely because code exists. Record CTO-approved deviations here and in the decision log; do not silently rewrite historical requirements.
+
+The Markdown files are living navigation/traceability baselines, not page-perfect reproductions of every PDF diagram, DDL block, configuration example or API payload. The original PDF attachments remain the immutable v2.2 reference artifacts in the project conversation and are not yet stored as binary files in GitHub. Verify exact technical details against those PDFs before implementation. This source-of-truth file continues to record later CTO decisions and verified server audit findings.
