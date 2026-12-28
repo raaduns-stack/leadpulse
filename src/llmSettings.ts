@@ -26,8 +26,8 @@ export function validateLlmSettingsInput(value: unknown): LlmSettingsInput {
     if (baseUrl.length > 2048) throw new Error('baseUrl is too long');
     let parsed: URL;
     try { parsed = new URL(baseUrl); } catch { throw new Error('baseUrl must be a valid absolute URL'); }
-    if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password || parsed.hash) {
-      throw new Error('baseUrl must use HTTP(S) and must not contain credentials or a fragment');
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.hash) {
+      throw new Error('baseUrl must use HTTPS and must not contain credentials or a fragment');
     }
   }
 
