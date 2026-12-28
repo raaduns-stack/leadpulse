@@ -40,3 +40,15 @@ Server-rendered protected pages and future protected Route Handlers must authent
 Unified authentication requirements and outstanding verification: `docs/AUTHENTICATION_INTEGRATION.md`.
 
 No production database migration or deployment is performed by this feature branch.
+
+## Foundation and Admin Configuration increment
+
+- [x] Provider-neutral OpenAI-compatible LLM endpoint/model/key settings; API key encrypted with AES-256-GCM and masked on read (PR #9).
+- [x] Admin-managed source connector configuration for MySQL and PostgreSQL, with encrypted password storage and dynamic field mapping (PR #10).
+- [x] Source connection test uses INFORMATION_SCHEMA and a read-only transaction; it only inspects table metadata and never mutates the source dataset.
+- [ ] CI verification of the dual-engine connector increment and migration is pending.
+- [ ] Live source connection test is pending CTO-provided source engine/host/port/database/table and a provisioned read-only account. Do not attempt against the source until these values and network access are supplied.
+- [ ] Add endpoint/model discovery and LLM connectivity test; manual model ID remains supported.
+- [ ] Complete broader operational settings and initial setup wizard.
+
+The source connector accepts either MySQL or PostgreSQL. Its saved configuration does not initiate discovery, crawl source rows, or change the source schema. Gate 2 remains NOT STARTED and requires explicit CTO acceptance of Gate 1.
