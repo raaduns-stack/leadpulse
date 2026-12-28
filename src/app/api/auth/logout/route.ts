@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createDatabasePool } from '../../../../db';
+import { isSameOriginRequest } from '../../../../csrf';
 import { clearSessionCookie, readSessionCookie, verifySession } from '../../../../security';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
+  if (!isSameOriginRequest(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
   const token = readSessionCookie(request.headers.get('cookie'));
   const claims = token ? verifySession(token) : null;
   if (claims) {
