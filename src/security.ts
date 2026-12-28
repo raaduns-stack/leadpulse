@@ -1,10 +1,6 @@
-import {
-  createCipheriv, createDecipheriv, createHmac, randomBytes, scrypt as scryptCallback,
-  timingSafeEqual, createHash,
-} from 'node:crypto';
-import { promisify } from 'node:util';
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual, createHash } from 'node:crypto';
+import bcrypt from 'bcryptjs';
 
-const scrypt = promisify(scryptCallback);
 const SESSION_TTL_SECONDS = 60 * 60 * 12;
 const COOKIE_NAME = 'leadpulse_session';
 const COOKIE_DOMAIN = process.env.NODE_ENV === 'production' ? 'leadpulse.uk' : undefined;
@@ -22,24 +18,13 @@ function sessionKey(): Buffer {
 }
 
 export async function hashPassword(password: string): Promise<string> {
-  if (password.length < 12 || password.length > 1024) throw new Error('Password must be 12–1024 characters');
-  const salt = randomBytes(16);
-  const derived = await scrypt(password, salt, 64, { N: 16384, r: 8, p: 1 }) as Buffer;
-  return `scrypt$16384$8$1$${salt.toString('base64url')}$${derived.toString('base64url')}`;
+  if (password.length < 12 || Buffer.byteLength(password, 'utf8') > 72) throw new Error('Password must be at least 12 characters and no more than 72 UTF-8 bytes');
+  return bcrypt.hash(password, 12);
 }
 
 export async function verifyPassword(password: string, encoded: string): Promise<boolean> {
-  const parts = encoded.split('$');
-  if (parts.length !== 6 || parts[0] !== 'scrypt' || parts[1] !== '16384' || parts[2] !== '8' || parts[3] !== '1') return false;
-  try {
-    const salt = Buffer.from(parts[4], 'base64url');
-    const expected = Buffer.from(parts[5], 'base64url');
-    if (salt.length !== 16 || expected.length !== 64) return false;
-    const actual = await scrypt(password, salt, 64, { N: 16384, r: 8, p: 1 }) as Buffer;
-    return timingSafeEqual(actual, expected);
-  } catch {
-    return false;
-  }
+  if (!/^\\$2[aby]\\$12\\$/.test(encoded) || Buffer.byteLength(password, 'utf8') > 72) return false;
+  try { return await bcrypt.compare(password, encoded); } catch { return false; }
 }
 
 export function encryptSecret(plaintext: string): string {
