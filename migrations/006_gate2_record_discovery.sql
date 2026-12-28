@@ -16,11 +16,9 @@ CREATE TABLE IF NOT EXISTS client_record_claims (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CHECK ((status = 'leased') = (lease_expires_at IS NOT NULL))
 );
-
 CREATE INDEX IF NOT EXISTS idx_client_claims_bucket_poll
   ON client_record_claims (status, random_bucket, client_record_id)
   WHERE status = 'unclaimed';
-
 CREATE INDEX IF NOT EXISTS idx_client_claims_lease_reaper
   ON client_record_claims (status, lease_expires_at)
   WHERE status = 'leased';
@@ -47,11 +45,8 @@ CREATE TABLE IF NOT EXISTS seed_urls (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (url, hop_depth)
 );
-
-CREATE INDEX IF NOT EXISTS idx_seed_urls_poll
-  ON seed_urls (status, hop_depth, id) WHERE status = 'pending';
-CREATE INDEX IF NOT EXISTS idx_seed_urls_recovery
-  ON seed_urls (status, lease_expires_at) WHERE status = 'queued';
+CREATE INDEX IF NOT EXISTS idx_seed_urls_poll ON seed_urls (status, hop_depth, id) WHERE status = 'pending';
+CREATE INDEX IF NOT EXISTS idx_seed_urls_recovery ON seed_urls (status, lease_expires_at) WHERE status = 'queued';
 CREATE INDEX IF NOT EXISTS idx_seed_urls_domain ON seed_urls (domain);
 
 CREATE TABLE IF NOT EXISTS suppression_list (
@@ -63,19 +58,16 @@ CREATE TABLE IF NOT EXISTS suppression_list (
   added_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CHECK (email IS NOT NULL OR domain IS NOT NULL)
 );
-
 CREATE TABLE IF NOT EXISTS keyword_campaigns (
   id BIGSERIAL PRIMARY KEY,
   keyword VARCHAR(255) NOT NULL,
   country_code VARCHAR(10) NOT NULL DEFAULT 'za',
-  schedule_type VARCHAR(20) NOT NULL DEFAULT 'once'
-    CHECK (schedule_type IN ('once', 'daily')),
+  schedule_type VARCHAR(20) NOT NULL DEFAULT 'once' CHECK (schedule_type IN ('once', 'daily')),
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   last_run_at TIMESTAMPTZ,
   urls_discovered INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 CREATE TABLE IF NOT EXISTS serper_query_rules (
   id BIGSERIAL PRIMARY KEY,
   name VARCHAR(150) NOT NULL,
@@ -90,8 +82,7 @@ CREATE TABLE IF NOT EXISTS serper_query_rules (
   daily_request_cap INTEGER NOT NULL DEFAULT 500 CHECK (daily_request_cap >= 0),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE INDEX IF NOT EXISTS idx_serper_rules_active_priority
-  ON serper_query_rules (priority, id) WHERE is_active = TRUE;
+CREATE INDEX IF NOT EXISTS idx_serper_rules_active_priority ON serper_query_rules (priority, id) WHERE is_active = TRUE;
 
 ALTER TABLE system_settings
   ADD COLUMN IF NOT EXISTS discovery_enabled BOOLEAN NOT NULL DEFAULT FALSE,
@@ -109,7 +100,14 @@ ALTER TABLE system_settings
   ADD COLUMN IF NOT EXISTS serper_spend_today NUMERIC(12,4) NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS serper_usage_date DATE;
 
-ALTER TABLE system_settings
-  ADD CONSTRAINT chk_discovery_website_mode
-  CHECK (discovery_website_mode IN ('skip_serper_if_website_exists', 'run_both'));
-
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+     WHERE conname = 'chk_discovery_website_mode'
+       AND conrelid = 'system_settings'::regclass
+  ) THEN
+    ALTER TABLE system_settings ADD CONSTRAINT chk_discovery_website_mode
+      CHECK (discovery_website_mode IN ('skip_serper_if_website_exists', 'run_both'));
+  END IF;
+END $$;
