@@ -12,15 +12,16 @@ function forbidden() {
   return NextResponse.json({ error: 'Forbidden' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
 }
 
-async function adminUser(request: NextRequest, pool: ReturnType<typeof createDatabasePool>) {
+async function adminStatus(request: NextRequest, pool: ReturnType<typeof createDatabasePool>) {
   const user = await authenticateRequest(pool, request.headers.get('cookie'));
-  return user?.role === 'admin' ? user : null;
+  return !user ? 401 : user.role === 'admin' ? 0 : 403;
 }
 
 export async function GET(request: NextRequest) {
   const pool = createDatabasePool();
   try {
-    if (!(await adminUser(request, pool))) return forbidden();
+    const status = await adminStatus(request, pool);
+    if (status) return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status, headers: { 'Cache-Control': 'no-store' } });
     const result = await pool.query(
       'SELECT llm_enabled, llm_base_url, llm_model_id, llm_api_key_enc FROM system_settings WHERE id = 1',
     );
