@@ -14,10 +14,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Provide a valid email and a password of at least 12 characters' }, { status: 400 });
   }
 
-  const passwordHash = await hashPassword(password);
-  const pool = createDatabasePool();
-  const client = await pool.connect();
+  let passwordHash: string;
+  try { passwordHash = await hashPassword(password); }
+  catch { return NextResponse.json({ error: 'Password does not meet security requirements' }, { status: 400 }); }
+
+  let pool;
+  let client;
   try {
+    pool = createDatabasePool();
+    client = await pool.connect();
     await client.query('BEGIN');
     await client.query("SELECT pg_advisory_xact_lock(hashtext('leadpulse:first-admin-setup'))");
     const existing = await client.query('SELECT EXISTS (SELECT 1 FROM users) AS initialized');
@@ -32,10 +37,10 @@ export async function POST(request: NextRequest) {
     await client.query('COMMIT');
     return NextResponse.json({ user: inserted.rows[0], setupComplete: true }, { status: 201 });
   } catch {
-    await client.query('ROLLBACK');
-    return NextResponse.json({ error: 'Unable to complete initial setup' }, { status: 500 });
+    if (client) await client.query('ROLLBACK').catch(() => undefined);
+    return NextResponse.json({ error: 'Unable to complete initial setup' }, { status: 503 });
   } finally {
-    client.release();
-    await pool.end();
+    client?.release();
+    await pool?.end();
   }
 }
