@@ -4,52 +4,51 @@ Updated with each implementation PR. Statuses require evidence; code presence al
 
 | Gate | Scope | Status | Evidence |
 |---|---|---|---|
-| 1 | Central authentication, first-admin lock, session JWT/cookie, AES-256-GCM, API 401 | CTO ACCEPTED — follow-up verification tracked | CTO explicitly accepted Gate 1 on 2026-12-28. Outstanding compatibility and HTTP verification remains listed below; acceptance authorises Gate 2 work. |
-| 2 | Record-driven discovery, claims/leases, suppression, website-first seeds, query rules and fallback | IN PROGRESS — source indexer and local lease engine prepared | Bounded keyset source-ID indexer and atomic local claim/reaper implementation added in PR #12. CI pending. No live source connection or scan performed. |
-| 3 | Crawling, document extraction and SSRF guard | NOT STARTED | — |
+| 1 | Central authentication, first-admin lock, session JWT/cookie, encryption, Nginx boundary and Campaigns SSO | **ON HOLD** | DNS/TLS, active Nginx `auth_request`, production role isolation and real Listmonk session/SSO evidence remain incomplete. No Gate 1 acceptance is recorded. |
+| 2 | Source connector, record indexing, deterministic buckets, claims/leases and discovery queue | IN REVIEW — consolidated foundation | PRs #9–#12 are being reconciled as one branch/package. No live source connection or source scan has been authorized or performed. |
+| 3 | Crawling, document extraction and SSRF guard | NOT STARTED | Crawlee work intentionally deferred until Gate 2 foundation is reviewed. |
 | 4 | Scrubbing, verification and enrichment | NOT STARTED | — |
 | 5 | Lead filtering, export, suppression and campaign sync | NOT STARTED | — |
 | 6 | Multi-sender dispatch and feedback | BLOCKED — campaign topology compatibility | — |
 | 7 | Crash recovery and duplicate-send prevention | NOT STARTED | — |
 
-## Gate 1 follow-up verification
+## Gate 1 blockers — remain mandatory
 
-CTO acceptance authorises Gate 2 implementation. The following engineering verification remains open and must be completed before production rollout of dependent features:
+- [ ] Domain registration, Cloudflare zone visibility, DNS resolution and valid TLS for `leadspulse.uk` and `campaigns.leadspulse.uk`.
+- [ ] Active FASTPANEL/Nginx vhosts with the approved `auth_request` boundary and upstream isolation.
+- [ ] Verified PostgreSQL role/database isolation; no application runtime superuser.
+- [ ] Pinned Listmonk release installed and real-session login/logout/expiry/revocation/authorization SSO evidence.
+- [ ] Verified backup/restore evidence and full Gate 1 verification record.
+- [ ] CTO explicitly accepts Gate 1 after reviewing the evidence.
 
-- [ ] Additional negative cases for inactive users and session/user identity mismatch.
-- [ ] Full HTTP logout/session API coverage.
-- [ ] Production-domain/browser verification of CSRF/origin behavior.
-- [ ] Dependency audit remediation; no forced Next.js major upgrade or unverified dependency override.
-- [ ] Central authentication compatibility with the pinned Listmonk release and the source specification.
-- [ ] Nginx `auth_request`, `/campaigns` proxy and upstream isolation verification.
-- [ ] Listmonk schema/migrations compatibility with the single approved PostgreSQL database.
+PR #11 contains an obsolete Gate 1 acceptance statement. It is void and non-authoritative; this status is **ON HOLD**. PRs #7–#15 remain open and unmerged. PR #16 is the separate CI/migration-controls prerequisite and remains unmerged.
 
-## Gate 1 authentication implementation rule
+## Authentication and admin configuration
 
-Server-rendered protected pages and protected Route Handlers authenticate using the shared `authenticateRequest(pool, cookieHeader)` helper. Route Handlers return HTTP 401 when it returns `null`; database role is authoritative, not JWT role claims. Intentionally public endpoints remain explicitly scoped. Login, logout and setup mutations retain same-origin request checks.
+- [x] Central authentication foundation and same-origin mutation checks are present in the PR stack; production-domain/browser verification remains outstanding.
+- [x] Admin-managed provider-neutral LLM endpoint/model/key configuration is present; credentials use AES-256-GCM encryption.
+- [x] Admin-managed MySQL/PostgreSQL source connector configuration is present; connector credentials use AES-256-GCM encryption.
+- [ ] Complete security review of LLM endpoint SSRF defenses, source connector destination policy and least-privilege source credentials.
+- [ ] Complete HTTP-level tests for protected APIs, CSRF and admin authorization.
+- [ ] No provider/vendor/model is hardcoded; administrator supplies endpoint and model.
 
-Unified authentication requirements: `docs/AUTHENTICATION_INTEGRATION.md`.
+## Gate 2 — record-driven discovery foundation
 
-## Foundation and Admin Configuration
+- [x] Local schema for record claims, seed queue, suppression, keyword campaigns and admin-authored query rules.
+- [x] Deterministic 0–1023 bucket derived from stable source record ID; bucket persisted only in LeadPulse PostgreSQL.
+- [x] Bounded keyset source-ID indexer; source connection uses read-only transaction and imports IDs only.
+- [x] Atomic `FOR UPDATE SKIP LOCKED` claims and expired-lease reaper.
+- [ ] Verify source connector with a dedicated read-only source DB account and approved host/network policy.
+- [ ] Add complete source-indexer pagination/duplicate/read-only integration coverage.
+- [ ] Implement suppression-first checks, website-first seed insertion and normalized root-origin deduplication.
+- [ ] Implement rule templating, conditions, dry-run preview, query caps and Serper quota pause.
+- [ ] Implement manual keyword and bulk URL fallback, scheduling, admin UI and telemetry.
+- [ ] CTO authorizes source connection details and any live indexing separately.
 
-- [x] Provider-neutral OpenAI-compatible LLM endpoint/model/key settings; API key encrypted with AES-256-GCM and masked on read (PR #9).
-- [x] Admin-managed source connector configuration for MySQL and PostgreSQL, with encrypted password storage and dynamic field mapping (PR #10).
-- [x] Source connection test uses INFORMATION_SCHEMA and a read-only transaction; it only inspects table metadata and never mutates the source dataset.
-- [x] PR #10 CI run #49 passed unit tests, typecheck, production build and disposable PostgreSQL integration/migration tests.
-- [ ] Live source connection test awaits source engine/host/port/database/table and a provisioned read-only account. Do not connect until supplied and verified.
+## Operational invariants
 
-## Gate 2 — Record-Driven Discovery
-
-- [x] Local schema foundation for claims, leases, seed queue, suppression, keyword campaigns and admin-authored query rules is prepared in PR #11.
-- [x] Deterministic 0–1023 record bucket function hashes the stable source ID; bucket exists only in LeadPulse PostgreSQL, never the source database.
-- [x] Read-only, keyset-paginated source-ID indexing into the local claims ledger, batches capped at 5,000, source transactions explicitly read-only.
-- [x] Atomic `FOR UPDATE SKIP LOCKED` local claim/lease and expired-lease recovery; concurrent PostgreSQL integration coverage added.
-- [ ] Suppression-first checks, website-first seed insertion and normalized root-origin deduplication.
-- [ ] Rule templating, conditions, dry-run preview, query caps and Serper quota pause.
-- [ ] Manual keyword and bulk URL fallback.
-- [ ] Admin dashboard, telemetry and integration tests.
-- [ ] CTO supplies and verifies read-only source connection settings before any source connection or indexing run. The connector must map the source primary-key column to LeadPulse token `id`.
-
-Bucket decision: option B — derive a deterministic bucket from each stable source record ID and persist it only in the local application PostgreSQL ledger. A one-time, keyset-paginated read-only index pass over source IDs is required to populate the local ledger. The source table is never altered. The indexer code is prepared; no live source scan has been run.
-
-Production database policy: the single production PostgreSQL database is the only persistent application database. CI integration tests use disposable GitHub Actions PostgreSQL service only; no staging or development application database is created.
+- One existing production PostgreSQL server only; logical DB separation is permitted, a second server/container is not.
+- No persistent staging/development database. CI may use isolated disposable PostgreSQL services.
+- Source client data is read-only. No source-table writes or schema changes.
+- No production migrations from CI or deployment hooks. Use the reviewed migration runner only under the approved Gate 1 procedure.
+- No Crawlee implementation until the consolidated Gate 2 foundation has passed review.
