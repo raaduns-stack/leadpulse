@@ -4,7 +4,7 @@ Updated with each implementation PR. Statuses require evidence; code presence al
 
 | Gate | Scope | Status | Evidence |
 |---|---|---|---|
-| 1 | Central authentication, first-admin lock, session JWT/cookie, AES-256-GCM, API 401 | IN PROGRESS | PR #3 CI run 52276771448 passed unit tests, typecheck, production build and ephemeral PostgreSQL 17 integration on commit a844c766; subsequent integration coverage is awaiting CI |
+| 1 | Central authentication, first-admin lock, session JWT/cookie, AES-256-GCM, Nginx auth boundary and Campaigns SSO | ON HOLD — production verification pending | PR #13 CI run #59 passed; production remediation Stage 1 backup/restore and recurring backup completed; Stages 2–5 pending |
 | 2 | Record-driven discovery, claims/leases, suppression, website-first seeds, query rules and fallback | NOT STARTED | — |
 | 3 | Crawling, document extraction and SSRF guard | NOT STARTED | — |
 | 4 | Scrubbing, verification and enrichment | NOT STARTED | — |
@@ -20,16 +20,29 @@ Updated with each implementation PR. Statuses require evidence; code presence al
 - [x] Session token signature and strict claim validation tests pass.
 - [x] Five failed login attempts per account in 15 minutes trigger a persisted 15-minute lockout; successful login clears failures.
 - [x] Concurrent failed-login integration test passes.
-- [x] Typecheck and production build pass.
-- [x] First-admin race/lock behavior has dedicated PostgreSQL integration coverage (CI pending for commit 62da1e6).
-- [ ] DB session revocation/expiry integration coverage added in commit 97595fe; CI pending. Full HTTP logout/session API coverage remains outstanding.
-- [ ] All protected API routes enforce authentication and return 401 when unauthenticated.
-- [ ] CSRF review and security/dependency review complete.
-- [ ] Central authentication shared across Discovery and Campaigns proven against the pinned Listmonk release and the source specification.
-- [ ] Nginx `auth_request`, `/campaigns` path proxy and upstream isolation verified.
-- [ ] Listmonk schema/migrations proven compatible with the single approved PostgreSQL database.
-- [ ] CTO reviews and accepts Gate 1 before Gate 2 begins.
+- [x] Typecheck and production build pass on PR #13 head (CI Run #59).
+- [ ] All protected API routes enforce authentication and return 401 when unauthenticated in production.
+- [ ] Real production-session auth pass/reject/fail-closed behavior verified through Nginx `auth_request`.
+- [ ] Shared LeadPulse-to-Listmonk UI/session SSO proven against the pinned Listmonk release.
+- [ ] DNS, FASTPANEL/Nginx vhosts and valid origin TLS verified for `leadspulse.uk` and `campaigns.leadspulse.uk`.
+- [ ] Listmonk database/schema compatibility and least-privilege role isolation verified.
+- [ ] Listmonk runtime deployed and direct upstream access blocked.
+- [ ] CTO reviews and explicitly accepts Gate 1 before Gate 2 begins.
 
-Unified authentication requirements and outstanding verification: `docs/AUTHENTICATION_INTEGRATION.md`.
+## Approved routing contract
 
-No production database migration or deployment is performed by this feature branch.
+- LeadPulse: `https://leadspulse.uk`
+- Campaigns/Listmonk: `https://campaigns.leadspulse.uk`
+- Shared cookie domain: `.leadspulse.uk`
+- Routing: separate subdomains; this supersedes the earlier `/campaigns` path-prefix proposal.
+- DNS rollout: Cloudflare A records `@`, `www`, `campaigns` → `169.58.178.201`, initially DNS-only; origin connectivity and TLS must pass before enabling Cloudflare proxy.
+
+## Production remediation stages
+
+1. Backup and test-restore: completed. Recurring daily backup is configured. Off-host backup and data-bearing restore remain unverified.
+2. Domain registration, Cloudflare DNS, FASTPANEL/Nginx subdomain vhosts and valid origin TLS: pending registration and zone access.
+3. Isolated Listmonk database/role and runtime least-privilege verification: pending.
+4. Listmonk deployment plus real-session auth and SSO checks: pending.
+5. Return complete verification evidence for CTO Gate 1 sign-off: pending.
+
+Gate 1 remains ON HOLD. PRs #7–#13 must remain unmerged until the required evidence is complete and the CTO explicitly accepts Gate 1.
