@@ -23,7 +23,7 @@ export async function hashPassword(password: string): Promise<string> {
 }
 
 export async function verifyPassword(password: string, encoded: string): Promise<boolean> {
-  if (!/^\\$2[aby]\\$12\\$/.test(encoded) || Buffer.byteLength(password, 'utf8') > 72) return false;
+  if (!/^[$]2[aby][$]12[$]/.test(encoded) || Buffer.byteLength(password, 'utf8') > 72) return false;
   try { return await bcrypt.compare(password, encoded); } catch { return false; }
 }
 
