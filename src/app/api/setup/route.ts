@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createDatabasePool } from '../../../db.js';
-import { hashPassword } from '../../../security.js';
+import { createDatabasePool } from '../../../db';
+import { hashPassword } from '../../../security';
 
 export const runtime = 'nodejs';
 
