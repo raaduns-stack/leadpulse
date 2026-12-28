@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 export default async function SettingsPage() {
   const pool = createDatabasePool();
   let user;
-  try { user = await authenticateRequest(pool, (await cookies()).toString()); }
+  try { user = await authenticateRequest(pool, (await cookies()).getAll().map(({ name, value }) => `${name}=${value}`).join('; ')); }
   catch { redirect('/login'); }
   finally { await pool.end(); }
   if (!user) redirect('/login');
