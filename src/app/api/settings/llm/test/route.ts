@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateRequest } from '../../../../../auth';
 import { createDatabasePool } from '../../../../../db';
+import { isSameOriginRequest } from '../../../../../csrf';
 import { decryptSecret } from '../../../../../security';
 import { testLlmConnection } from '../../../../../llmProvider';
 
@@ -8,6 +9,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
+  if (!isSameOriginRequest(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
   const pool = createDatabasePool();
   try {
     const user = await authenticateRequest(pool, request.headers.get('cookie'));
