@@ -113,7 +113,7 @@ export async function indexSourceRecordIds(appPool: Pool, cursorInput: unknown, 
     const values: unknown[] = [];
     const tuples = page.map((id, index) => {
       values.push(id, recordBucket(id));
-      return `(${index * 2 + 1}::bigint, ${index * 2 + 2}::smallint)`;
+      return `($${index * 2 + 1}::bigint, $${index * 2 + 2}::smallint)`;
     });
     const result = await appPool.query(
       `INSERT INTO client_record_claims (client_record_id, random_bucket)
