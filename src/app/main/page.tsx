@@ -1,17 +1,20 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { createDatabasePool } from '../../db.js';
-import { authenticateRequest } from '../../auth.js';
+import { createDatabasePool } from '../../db';
+import { authenticateRequest } from '../../auth';
 
 export const dynamic = 'force-dynamic';
 
 export default async function MainPage() {
-  const pool = createDatabasePool();
   let user = null;
+  let pool;
   try {
+    pool = createDatabasePool();
     user = await authenticateRequest(pool, (await cookies()).toString());
+  } catch {
+    redirect('/login');
   } finally {
-    await pool.end();
+    await pool?.end();
   }
   if (!user) redirect('/login');
 
