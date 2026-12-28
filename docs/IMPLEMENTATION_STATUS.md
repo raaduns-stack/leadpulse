@@ -46,7 +46,7 @@ No production database migration or deployment is performed by this feature bran
 - [x] Provider-neutral OpenAI-compatible LLM endpoint/model/key settings; API key encrypted with AES-256-GCM and masked on read (PR #9).
 - [x] Admin-managed source connector configuration for MySQL and PostgreSQL, with encrypted password storage and dynamic field mapping (PR #10).
 - [x] Source connection test uses INFORMATION_SCHEMA and a read-only transaction; it only inspects table metadata and never mutates the source dataset.
-- [ ] CI verification of the dual-engine connector increment and migration is pending.
+- [x] CI verification passed on PR #10 run 52364430105 (run #44): unit tests, typecheck, production build, and disposable PostgreSQL integration/migration tests all green.
 - [ ] Live source connection test is pending CTO-provided source engine/host/port/database/table and a provisioned read-only account. Do not attempt against the source until these values and network access are supplied.
 - [ ] Add endpoint/model discovery and LLM connectivity test; manual model ID remains supported.
 - [ ] Complete broader operational settings and initial setup wizard.
