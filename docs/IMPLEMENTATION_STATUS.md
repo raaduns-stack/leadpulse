@@ -18,11 +18,16 @@ Updated with each implementation PR. Statuses require evidence; code presence al
 - [ ] First-admin setup is race-safe and locks after first user.
 - [ ] Password hashing and verification tests pass.
 - [ ] AES-256-GCM round-trip and tamper rejection tests pass.
-- [ ] Session token signature, expiry and DB revocation checks pass.
+- [ ] Session token signature, expiry, strict claim validation and DB revocation checks pass.
+- [ ] Five failed login attempts per account within 15 minutes trigger a PostgreSQL-persisted 15-minute lockout; successful login clears failures.
+- [ ] Concurrent failed-login requests cannot bypass the account lockout.
+- [ ] LeadPulse and Campaigns share one central identity/session; Listmonk does not require a second user login.
 - [ ] Session cookie is HttpOnly, Secure in production, SameSite=Lax and parent-domain scoped.
 - [ ] Unauthenticated protected API requests return 401.
 - [ ] Typecheck and production build pass.
 - [ ] No secrets or plaintext credentials appear in responses/logs.
 - [ ] CTO reviews and accepts the gate before Gate 2 begins.
+
+Unified Campaigns login contract and compatibility gate: `docs/AUTHENTICATION_INTEGRATION.md`. Nginx `auth_request` and Listmonk session/RBAC compatibility remain unimplemented/unverified.
 
 No production migration or deployment is performed by this feature branch.
