@@ -2,51 +2,56 @@
 
 ## Binding product requirement
 
-LeadPulse and the Listmonk-backed Campaigns portal use one LeadPulse identity and one login experience. Users authenticate at the central LeadPulse auth gateway; navigation between `/main` and `/campaigns` must not require a second username/password prompt.
+LeadPulse and the Listmonk-backed Campaigns portal use one LeadPulse identity and one login experience. Navigation between `/main` and `/campaigns` must not require a second username/password prompt.
 
-This requirement is defined in Technical Specification v2.2, section 6.3 (Unified Authentication / Single Login Experience): a shared parent-domain HttpOnly, Secure session cookie and Nginx `auth_request` validation at the reverse-proxy boundary.
+Technical Specification v2.2 section 6.3 defines a central authentication gateway, a shared parent-domain HttpOnly/Secure cookie and Nginx `auth_request` validation.
 
 ## Required behavior
 
-- LeadPulse owns user identities, password hashes, roles, session issuance, expiry and revocation in the single approved production application database.
-- The session cookie is HttpOnly, Secure in production, SameSite=Lax, Path=/ and scoped to `.leadpulse.uk` (host-only behavior in non-production).
+- LeadPulse owns identities, password hashes, roles, session issuance, expiry and revocation in the single approved application database.
+- Session cookie: HttpOnly, Secure in production, SameSite=Lax, Path=/, parent-domain scoped to `.leadpulse.uk`.
 - Nginx validates the session with the central auth endpoint before proxying protected Campaigns requests.
-- Campaigns must not expose a second independent user/password login to LeadPulse users.
-- Listmonk's API credential is a server-to-server integration secret only; it is not a user identity or a substitute for central session authentication.
-- Do not introduce a separate Listmonk PostgreSQL database. Listmonk compatibility with the approved single application database must be proven before schema/runtime changes.
+- No independent user/password authority for Campaigns.
+- Listmonk API credential is server-to-server only.
+- No separate Listmonk PostgreSQL database. Prove schema/migration compatibility with the single approved database before changes.
 
-## Supported integration path — OIDC
+## OIDC integration
 
-Current Listmonk documentation confirms native OpenID Connect SSO, automatic user creation from SSO, and role mapping. This is the preferred integration path over proxy-injected Listmonk credentials.
+Listmonk supports OIDC SSO, auto-creation from SSO and role mapping. Its documentation requires registering the exact redirect URL displayed in Settings → Security → OIDC, including any configured root path. RP-initiated logout is disabled by default.
 
-- LeadPulse remains the authoritative identity provider and credential/session authority.
-- LeadPulse must expose a standards-compliant OIDC provider implementation (discovery metadata, authorization endpoint, token endpoint, JWKS, userinfo, signing keys, issuer/client validation, state/nonce handling, and Authorization Code flow). Existing LeadPulse HS256 browser session JWTs are not an OIDC provider and must not be reused as OIDC ID tokens.
-- Listmonk is configured as an OIDC relying party/client against the LeadPulse issuer. Its OIDC auto-create behavior may create a local authorization/profile record keyed by the verified email; this is a downstream shadow account, not an independent credential authority. Password login for Campaigns must not be the user-facing path.
-- Map LeadPulse roles to least-privilege Listmonk roles. Never map operator/readonly users to Super Admin. Confirm mapping semantics for existing users as well as first-time SSO users.
-- Keep Listmonk API credentials separate and server-to-server only.
-- Nginx still protects the `/campaigns` upstream and enforces the approved same-domain path; OIDC callback URLs must include the path prefix if Listmonk is mounted there.
+Proposed provider architecture and security controls are recorded in [ADR-001](ADR_001_OIDC_PROVIDER.md).
 
-## Compatibility gate — not yet verified
+- LeadPulse remains the authoritative identity provider.
+- Implement a standards-compliant OIDC provider. Existing LeadPulse HS256 browser session JWTs are not OIDC ID tokens.
+- Proposed library: maintained `oidc-provider` v9 line, exact version to be pinned and security-reviewed before implementation.
+- Listmonk is the OIDC relying party. Its auto-created account is a downstream authorization/profile record, not an independent credential authority.
+- Use Authorization Code + PKCE S256, exact redirect URI allow-listing, confidential client authentication and minimal claims.
+- Map roles to least privilege. Never map operator/readonly to Super Admin.
+- Persist provider grants and one-time authorization state in the same approved PostgreSQL database; no in-memory production adapter.
+- Keep Listmonk API credentials separate.
 
-Before implementation is accepted, test the exact pinned Listmonk release and prove:
-1. one LeadPulse login permits Campaigns access without a second password prompt;
-2. existing LeadPulse accounts are mapped to correct least-privilege Listmonk roles;
-3. new SSO users are provisioned only with the intended role;
-4. logout, expiry and revocation behavior is documented and tested (OIDC RP-initiated logout is configurable but disabled by default in Listmonk docs);
-5. direct access to Listmonk upstream is blocked;
-6. OIDC discovery, redirect URI, issuer, audience, state and nonce validation pass;
-7. `/campaigns` base-path assets, APIs, redirects and callback URLs work;
-8. Listmonk's PostgreSQL schema can coexist with the CTO-approved single application database and existing ownership/grants.
+## Compatibility acceptance gate — not verified
 
-Do not implement a static injected Listmonk administrator credential or a second password database as a shortcut. If the OIDC provider or single-database compatibility cannot meet these conditions, stop and present options to the CTO.
+1. One LeadPulse login permits Campaigns access without a second password prompt.
+2. Existing users map to correct least-privilege roles.
+3. New SSO users receive only the intended role.
+4. Logout, expiry, deactivation and revocation behavior is tested.
+5. Direct Listmonk upstream access is blocked.
+6. OIDC discovery, issuer, audience, signature, state, nonce, PKCE and code replay checks pass.
+7. `/campaigns` assets, APIs, redirects and OIDC callback work under the exact configured root path.
+8. Listmonk schema/migrations coexist with the single approved database and existing ownership/grants.
 
-## Current implementation status
+If OIDC or single-database compatibility fails, stop and present options to the CTO. Do not inject a static administrator credential or introduce a second password database.
 
-- LeadPulse central users and DB-backed sessions: implemented on PR #3, pending review.
-- Parent-domain cookie for `leadpulse.uk`: implemented on PR #3, pending integration verification.
-- PostgreSQL-backed account lockout: implemented on PR #3, pending CI verification.
-- Nginx `auth_request` integration: not implemented.
-- Listmonk session / RBAC compatibility: not verified.
-- `/campaigns` path proxy compatibility: not verified.
+## Current implementation status (2026-12-28)
 
-No production database migration, Nginx change, Listmonk configuration change or deployment is authorized by this document.
+- LeadPulse central users and DB-backed sessions: implemented on PR #3; CI passed, review pending.
+- Parent-domain cookie: implemented on PR #3; proxy integration verification pending.
+- PostgreSQL account lockout: implemented and integration-tested on ephemeral PostgreSQL 17 CI.
+- OIDC provider: proposed in ADR-001; not implemented.
+- Nginx `auth_request`: not implemented.
+- Listmonk session/RBAC compatibility: not verified.
+- `/campaigns` path proxy: not verified.
+- Single-database Listmonk compatibility: not verified.
+
+No production migration, Nginx change, Listmonk configuration change or deployment is authorized by this branch.
