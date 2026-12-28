@@ -68,7 +68,18 @@ export function verifySession(token: string): SessionClaims | null {
     if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
     const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
     const claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as SessionClaims;
-    if (header.alg !== 'HS256' || header.typ !== 'JWT' || !claims.sub || !claims.sid || !claims.role || claims.exp <= Math.floor(Date.now() / 1000)) return null;
+    const now = Math.floor(Date.now() / 1000);
+    const validHeader = header && typeof header === 'object' && header.alg === 'HS256' && header.typ === 'JWT'
+      && Object.keys(header).length === 2;
+    const validClaims = claims && typeof claims === 'object'
+      && typeof claims.sub === 'string' && /^[1-9][0-9]*$/.test(claims.sub)
+      && typeof claims.sid === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(claims.sid)
+      && typeof claims.role === 'string' && ['admin', 'operator', 'readonly'].includes(claims.role)
+      && Number.isSafeInteger(claims.iat) && Number.isSafeInteger(claims.exp)
+      && claims.iat <= now + 60 && claims.iat > 0
+      && claims.exp > now && claims.exp > claims.iat
+      && claims.exp - claims.iat <= SESSION_TTL_SECONDS;
+    if (!validHeader || !validClaims || Object.keys(claims).length !== 5) return null;
     return claims;
   } catch {
     return null;
