@@ -7,13 +7,17 @@ import pg from 'pg';
 import { encryptSecret } from '../../src/security.ts';
 import { indexSourceRecordIds } from '../../src/sourceIndexer.ts';
 
-const { Pool } = pg;
+const { Pool, Client } = pg;
 
-test('source ID indexer reads bounded keyset pages and writes only the local claim ledger', async () => {
+test('source ID indexer uses a read-only source role and bounded resumable keyset pages', async () => {
   assert.ok(process.env.DATABASE_URL, 'CI DATABASE_URL must point to disposable PostgreSQL only');
   process.env.MASTER_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
   const url = new URL(process.env.DATABASE_URL);
-  const schema = `source_fixture_${randomUUID().replaceAll('-', '')}`;
+  const suffix = randomUUID().replaceAll('-', '');
+  const schema = `source_fixture_${suffix}`;
+  const role = `source_ro_${suffix}`;
+  const password = randomUUID().replaceAll('-', '');
+  const database = decodeURIComponent(url.pathname.slice(1));
   const ids = Array.from({ length: 3 }, (_, index) => (BigInt(Date.now()) * 100000n + BigInt(index + 1)).toString());
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
   try {
@@ -23,6 +27,25 @@ test('source ID indexer reads bounded keyset pages and writes only the local cla
     await pool.query(`CREATE SCHEMA "${schema}"`);
     await pool.query(`CREATE TABLE "${schema}".clients (id BIGINT PRIMARY KEY)`);
     for (const id of ids) await pool.query(`INSERT INTO "${schema}".clients (id) VALUES ($1)`, [id]);
+
+    await pool.query(`CREATE ROLE "${role}" LOGIN PASSWORD '${password}'`);
+    await pool.query(`GRANT CONNECT ON DATABASE "${database}" TO "${role}"`);
+    await pool.query(`GRANT USAGE ON SCHEMA "${schema}" TO "${role}"`);
+    await pool.query(`GRANT SELECT ON TABLE "${schema}".clients TO "${role}"`);
+
+    const sourceClient = new Client({
+      host: url.hostname, port: Number(url.port || 5432), database,
+      user: role, password, ssl: false, connectionTimeoutMillis: 5000,
+    });
+    await sourceClient.connect();
+    try {
+      await assert.rejects(
+        () => sourceClient.query(`INSERT INTO "${schema}".clients (id) VALUES (999999999999)`),
+        /permission denied/,
+      );
+    } finally {
+      await sourceClient.end();
+    }
 
     await pool.query('INSERT INTO system_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING');
     await pool.query(
@@ -38,8 +61,7 @@ test('source ID indexer reads bounded keyset pages and writes only the local cla
               source_db_ssl = FALSE,
               source_field_mapping = '{"id":"id"}'::jsonb
         WHERE id = 1`,
-      [url.hostname, Number(url.port || 5432), decodeURIComponent(url.pathname.slice(1)),
-       schema, decodeURIComponent(url.username), encryptSecret(decodeURIComponent(url.password))],
+      [url.hostname, Number(url.port || 5432), database, schema, role, encryptSecret(password)],
     );
 
     const first = await indexSourceRecordIds(pool, null, 2);
@@ -74,6 +96,8 @@ test('source ID indexer reads bounded keyset pages and writes only the local cla
         WHERE id = 1`,
     ).catch(() => undefined);
     await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`).catch(() => undefined);
+    await pool.query(`DROP OWNED BY "${role}"`).catch(() => undefined);
+    await pool.query(`DROP ROLE IF EXISTS "${role}"`).catch(() => undefined);
     await pool.end();
   }
 });
