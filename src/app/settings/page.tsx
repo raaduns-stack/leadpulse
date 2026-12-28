@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { createDatabasePool } from '../../db';
 import { authenticateRequest } from '../../auth';
 import LlmSettingsForm from './llm-settings-form';
+import SourceConnectorForm from './source-connector-form';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,6 +22,7 @@ export default async function SettingsPage() {
       <h1 style={{ fontSize: 32, marginBottom: 8 }}>Settings</h1>
       <p style={{ color: '#9ca3af', marginBottom: 28 }}>Runtime configuration. Credentials are encrypted at rest and never returned to the browser.</p>
       <LlmSettingsForm />
+      <SourceConnectorForm />
       <p style={{ marginTop: 28 }}><a href="/main" style={{ color: '#93c5fd' }}>Back to dashboard</a></p>
     </main>
   );
