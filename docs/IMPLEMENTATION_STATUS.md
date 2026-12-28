@@ -5,7 +5,7 @@ Updated with each implementation PR. Statuses require evidence; code presence al
 | Gate | Scope | Status | Evidence |
 |---|---|---|---|
 | 1 | Central authentication, first-admin lock, session JWT/cookie, AES-256-GCM, API 401 | CTO ACCEPTED — follow-up verification tracked | CTO explicitly accepted Gate 1 on 2026-12-28. Outstanding compatibility and HTTP verification remains listed below; acceptance authorises Gate 2 work. |
-| 2 | Record-driven discovery, claims/leases, suppression, website-first seeds, query rules and fallback | IN PROGRESS — local bucket/schema foundation | CTO selected local deterministic ID hashing (option B). Initial source indexing is not yet implemented or run. No source rows have been read or modified. |
+| 2 | Record-driven discovery, claims/leases, suppression, website-first seeds, query rules and fallback | IN PROGRESS — source indexer and local lease engine prepared | Bounded keyset source-ID indexer and atomic local claim/reaper implementation added in PR #12. CI pending. No live source connection or scan performed. |
 | 3 | Crawling, document extraction and SSRF guard | NOT STARTED | — |
 | 4 | Scrubbing, verification and enrichment | NOT STARTED | — |
 | 5 | Lead filtering, export, suppression and campaign sync | NOT STARTED | — |
@@ -42,14 +42,14 @@ Unified authentication requirements: `docs/AUTHENTICATION_INTEGRATION.md`.
 
 - [x] Local schema foundation for claims, leases, seed queue, suppression, keyword campaigns and admin-authored query rules is prepared in PR #11.
 - [x] Deterministic 0–1023 record bucket function hashes the stable source ID; bucket exists only in LeadPulse PostgreSQL, never the source database.
-- [ ] Read-only, keyset-paginated source indexing into the local claims ledger.
-- [ ] Atomic `FOR UPDATE SKIP LOCKED` claim/lease and expired-lease recovery.
+- [x] Read-only, keyset-paginated source-ID indexing into the local claims ledger, batches capped at 5,000, source transactions explicitly read-only.
+- [x] Atomic `FOR UPDATE SKIP LOCKED` local claim/lease and expired-lease recovery; concurrent PostgreSQL integration coverage added.
 - [ ] Suppression-first checks, website-first seed insertion and normalized root-origin deduplication.
 - [ ] Rule templating, conditions, dry-run preview, query caps and Serper quota pause.
 - [ ] Manual keyword and bulk URL fallback.
 - [ ] Admin dashboard, telemetry and integration tests.
-- [ ] CTO supplies and verifies read-only source connection settings before any source connection or indexing run.
+- [ ] CTO supplies and verifies read-only source connection settings before any source connection or indexing run. The connector must map the source primary-key column to LeadPulse token `id`.
 
-Bucket decision: option B — derive a deterministic bucket from each stable source record ID and persist it only in the local application PostgreSQL ledger. A one-time, keyset-paginated read-only index pass over source IDs is required to populate the local ledger. The source table is never altered. No source scan has been run.
+Bucket decision: option B — derive a deterministic bucket from each stable source record ID and persist it only in the local application PostgreSQL ledger. A one-time, keyset-paginated read-only index pass over source IDs is required to populate the local ledger. The source table is never altered. The indexer code is prepared; no live source scan has been run.
 
 Production database policy: the single production PostgreSQL database is the only persistent application database. CI integration tests use disposable GitHub Actions PostgreSQL service only; no staging or development application database is created.
