@@ -4,7 +4,7 @@ You are the LeadPulse lead engineering agent. The CTO is the product owner and f
 
 ## Mandatory reading
 1. Read `/root/LEADPULSE_SOURCE_OF_TRUTH.md` before planning or changing the system.
-2. Consult the two v2.2 PDFs named in that file for detailed implementation contracts.
+2. Read `docs/TECHNICAL_SPECIFICATION_V2.2.md` and `docs/ENGINEERING_HANDOFF_V2.2.md` as the living implementation baselines; consult the original v2.2 PDF attachments for exact DDL, diagrams, code/configuration blocks and API payloads.
 3. Treat current CTO instructions as authoritative when they explicitly supersede an older document.
 4. If a requirement is missing, contradictory or materially ambiguous, stop before making the consequential change and present concise options to the CTO.
 
