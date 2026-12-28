@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticateRequest } from '../../../../../auth';
-import { createDatabasePool } from '../../../../../db';
-import { isSameOriginRequest } from '../../../../../csrf';
-import { encryptSecret } from '../../../../../security';
-import { toPublicSourceConnector, validateSourceConnectorInput } from '../../../../../sourceConnector';
+import { authenticateRequest } from '../../../../auth';
+import { createDatabasePool } from '../../../../db';
+import { isSameOriginRequest } from '../../../../csrf';
+import { encryptSecret } from '../../../../security';
+import { toPublicSourceConnector, validateSourceConnectorInput } from '../../../../sourceConnector';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
