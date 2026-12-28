@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import pg from 'pg';
 
 const { Pool } = pg;
@@ -14,6 +16,10 @@ test('authentication rejects inactive users and sessions bound to another user',
   const emails = [`ci-auth-a-${suffix}@example.invalid`, `ci-auth-b-${suffix}@example.invalid`];
   let ids = [];
   try {
+    // Node's test runner executes integration files concurrently; this test owns its schema setup.
+    for (const file of ['002_auth_and_sessions.sql', '003_login_rate_limits.sql']) {
+      await pool.query(await readFile(resolve(process.cwd(), 'migrations', file), 'utf8'));
+    }
     const inserted = await pool.query(
       "INSERT INTO users (email, password_hash, role) VALUES ($1, 'ci-only-hash', 'admin'), ($2, 'ci-only-hash', 'readonly') RETURNING id, email",
       emails,
