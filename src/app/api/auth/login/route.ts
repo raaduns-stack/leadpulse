@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createDatabasePool } from '../../../../db';
+import { clearLoginFailures, getLoginLockout, recordFailedLogin } from '../../../../loginRateLimit';
 import { sessionCookie, signSession, verifyPassword } from '../../../../security';
 
 export const runtime = 'nodejs';
@@ -21,9 +22,28 @@ export async function POST(request: NextRequest) {
       [email],
     );
     const user = result.rows[0];
-    if (!user || !(await verifyPassword(password, user.password_hash))) {
-      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+    if (!user) return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+
+    const existingLock = await getLoginLockout(pool, email);
+    if (existingLock > 0) {
+      const response = NextResponse.json({ error: 'Too many failed attempts. Try again later.' }, { status: 429 });
+      response.headers.set('Retry-After', String(existingLock));
+      response.headers.set('Cache-Control', 'no-store');
+      return response;
     }
+
+    if (!(await verifyPassword(password, user.password_hash))) {
+      const limit = await recordFailedLogin(pool, email);
+      if (limit.locked) {
+        const response = NextResponse.json({ error: 'Too many failed attempts. Try again later.' }, { status: 429 });
+        response.headers.set('Retry-After', String(limit.retryAfter));
+        response.headers.set('Cache-Control', 'no-store');
+        return response;
+      }
+      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+    }
+
+    await clearLoginFailures(pool, email);
     const sessionId = randomUUID();
     const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000);
     await pool.query(
