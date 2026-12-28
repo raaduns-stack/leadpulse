@@ -2,7 +2,9 @@
   "name": "leadpulse",
   "version": "0.1.0",
   "private": true,
-  "engines": { "node": ">=22.6" },
+  "engines": {
+    "node": ">=22.6"
+  },
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
     "build": "next build",
@@ -15,7 +17,8 @@
     "next": "^15.5.9",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
-    "pg": "^8.16.3"
+    "pg": "^8.16.3",
+    "bcryptjs": "^3.0.2"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",
