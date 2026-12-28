@@ -39,16 +39,16 @@ test('session JWT rejects invalid claim types, roles and identifiers', () => {
 
 test('production session cookie uses shared parent-domain scope and security flags', () => {
   const c = security.sessionCookie('test-token');
-  assert.match(c, /(?:^|; )Domain=\.leadpulse\.uk(?:;|$)/);
+  assert.match(c, /(?:^|; )Domain=\.leadspulse\.uk(?:;|$)/);
   assert.match(c, /(?:^|; )Secure(?:;|$)/);
   assert.match(c, /(?:^|; )HttpOnly(?:;|$)/);
   assert.match(c, /(?:^|; )SameSite=Lax(?:;|$)/);
-  assert.doesNotMatch(c, /leadpulse\.uk/);
+  assert.doesNotMatch(c, /leadspulse\.uk/);
 });
 
 test('production logout cookie clears the same parent-domain scope', () => {
   const c = security.clearSessionCookie();
-  assert.match(c, /(?:^|; )Domain=\.leadpulse\.uk(?:;|$)/);
+  assert.match(c, /(?:^|; )Domain=\.leadspulse\.uk(?:;|$)/);
   assert.match(c, /(?:^|; )Max-Age=0(?:;|$)/);
   assert.match(c, /(?:^|; )Secure(?:;|$)/);
 });
