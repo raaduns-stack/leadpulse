@@ -52,3 +52,43 @@ test('five concurrent failed logins trigger a persistent 15-minute account lock'
     await pool.end();
   }
 });
+
+test('concurrent first-admin setup permits exactly one administrator', async () => {
+  assert.ok(process.env.DATABASE_URL, 'CI DATABASE_URL must point to the disposable PostgreSQL service');
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 4, connectionTimeoutMillis: 5000 });
+  const suffix = randomUUID();
+  const emails = [`ci-first-admin-a-${suffix}@example.invalid`, `ci-first-admin-b-${suffix}@example.invalid`];
+  async function attemptSetup(email) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('leadpulse:first-admin-setup'))");
+      const existing = await client.query('SELECT EXISTS (SELECT 1 FROM users) AS initialized');
+      if (existing.rows[0].initialized) {
+        await client.query('ROLLBACK');
+        return false;
+      }
+      await client.query(
+        "INSERT INTO users (email, password_hash, full_name, role) VALUES ($1, 'ci-only-hash', NULL, 'admin')",
+        [email],
+      );
+      await client.query('COMMIT');
+      return true;
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  try {
+    const outcomes = await Promise.all(emails.map(email => attemptSetup(email)));
+    assert.equal(outcomes.filter(Boolean).length, 1);
+    const result = await pool.query('SELECT email, role FROM users WHERE email = ANY($1::varchar[])', [emails]);
+    assert.equal(result.rowCount, 1);
+    assert.equal(result.rows[0].role, 'admin');
+  } finally {
+    await pool.query('DELETE FROM users WHERE email = ANY($1::varchar[])', [emails]).catch(() => undefined);
+    await pool.end();
+  }
+});
