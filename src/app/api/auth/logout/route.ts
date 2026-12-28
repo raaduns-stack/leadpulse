@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createDatabasePool } from '../../../../db.js';
-import { clearSessionCookie, readSessionCookie, verifySession } from '../../../../security.js';
+import { createDatabasePool } from '../../../../db';
+import { clearSessionCookie, readSessionCookie, verifySession } from '../../../../security';
 
 export const runtime = 'nodejs';
 
