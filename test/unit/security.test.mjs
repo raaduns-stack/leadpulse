@@ -43,7 +43,7 @@ test('production session cookie uses shared parent-domain scope and security fla
   assert.match(c, /(?:^|; )Secure(?:;|$)/);
   assert.match(c, /(?:^|; )HttpOnly(?:;|$)/);
   assert.match(c, /(?:^|; )SameSite=Lax(?:;|$)/);
-  assert.doesNotMatch(c, /leadspulse\.uk/);
+  assert.doesNotMatch(c, /leadpulse\.uk/);
 });
 
 test('production logout cookie clears the same parent-domain scope', () => {
