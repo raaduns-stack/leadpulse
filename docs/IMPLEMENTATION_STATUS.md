@@ -4,7 +4,7 @@ Updated with each implementation PR. Statuses require evidence; code presence al
 
 | Gate | Scope | Status | Evidence |
 |---|---|---|---|
-| 1 | Central authentication, first-admin lock, session JWT/cookie, AES-256-GCM, API 401 | IN PROGRESS | PR #3 CI run 52275080960 passed unit tests, typecheck, production build and ephemeral PostgreSQL 17 integration; review and security/SSO acceptance remain |
+| 1 | Central authentication, first-admin lock, session JWT/cookie, AES-256-GCM, API 401 | IN PROGRESS | PR #3 CI run 52275080960 passed unit tests, typecheck, production build and ephemeral PostgreSQL 17 integration; review and source-spec acceptance remain |
 | 2 | Record-driven discovery, claims/leases, suppression, website-first seeds, query rules and fallback | NOT STARTED | — |
 | 3 | Crawling, document extraction and SSRF guard | NOT STARTED | — |
 | 4 | Scrubbing, verification and enrichment | NOT STARTED | — |
@@ -25,11 +25,11 @@ Updated with each implementation PR. Statuses require evidence; code presence al
 - [ ] DB session revocation and expiry have dedicated end-to-end API coverage.
 - [ ] All protected API routes enforce authentication and return 401 when unauthenticated.
 - [ ] CSRF review and security/dependency review complete.
-- [ ] LeadPulse and Campaigns shared login proven against the pinned Listmonk release.
-- [ ] Nginx `auth_request`, `/campaigns` path proxy, upstream isolation and callback behavior verified.
+- [ ] Central authentication shared across Discovery and Campaigns proven against the pinned Listmonk release and the source specification.
+- [ ] Nginx `auth_request`, `/campaigns` path proxy and upstream isolation verified.
 - [ ] Listmonk schema/migrations proven compatible with the single approved PostgreSQL database.
 - [ ] CTO reviews and accepts Gate 1 before Gate 2 begins.
 
-Unified Campaigns login contract: `docs/AUTHENTICATION_INTEGRATION.md`. OIDC provider architecture proposal: `docs/ADR_001_OIDC_PROVIDER.md`.
+Unified authentication requirements and outstanding verification: `docs/AUTHENTICATION_INTEGRATION.md`.
 
 No production database migration or deployment is performed by this feature branch.
