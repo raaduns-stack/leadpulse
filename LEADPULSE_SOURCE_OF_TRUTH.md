@@ -39,11 +39,11 @@ Keep the two application codebases/services independently deployable while prese
 ## 4. Target architecture
 
 - `/opt/leadpulse` — discovery pipeline, workers, PostgreSQL application integration and Next.js dashboard.
-- `/opt/campaign-engine` — Listmonk Compose stack, campaign custom theme, sender relay and reply poller.
+- `/opt/campaign-engine` — Listmonk runtime/Compose stack (no database container), campaign custom theme, sender relay and reply poller.
 - `/opt/leadpulse/searxng` (or the exact specification-approved location) — SearXNG configuration and enrichment sidecar integration.
 - Nginx — sole public web entry point; route the portal and application paths to loopback services.
 - PM2 — manage Node.js dashboard/workers/relay processes as defined by the implementation and verified process configuration.
-- Docker Compose — manage Listmonk and specified sidecars.
+- Docker Compose — manage Listmonk and specified sidecars. Under the CTO-approved Option A topology, Compose must not provision a PostgreSQL database container or persistent database volume.
 
 Expected local service ports from the specifications include dashboard 3000, Listmonk 9000, SearXNG 8080, smolagents 8090, Reacher 8085 and sender relay 2525. Bind service ports to loopback or private Docker networking; verify actual configuration before changing it.
 
@@ -83,28 +83,53 @@ Expected local service ports from the specifications include dashboard 3000, Lis
 - Do not deploy nonexistent or unreviewed code. A failed build, migration, or health check must stop rollout and invoke the documented safe rollback/recovery process.
 - Build and verify one pipeline stage at a time. Each stage requires migrations, TypeScript compilation, unit/integration tests and a live end-to-end acceptance check before proceeding.
 
-## 8. Server and repository baseline (verified 2026-12-28)
+## 8. Server and repository baseline (read-only audit 2026-12-28)
 
 - Hosting root: `/var/www/leadpulse_uk_usr/data/www/leadpulse.uk`.
 - Intended application directories: `/opt/leadpulse` and `/opt/campaign-engine`.
 - Runtime verified installed: Node.js v22.24.0, Docker 29.1.3, Docker Compose v2.40.3, PM2 7.1.4.
-- Nginx, PostgreSQL, MySQL and Docker services were active at the baseline check.
-- PostgreSQL 17 is installed. Existing database/role naming and the handoff's proposed database contract have a known mismatch; do not create, rename, migrate or drop databases/roles until the CTO resolves the naming contract.
-- The GitHub repository `raaduns-stack/leadpulse` was previously audited as empty (no default branch, commits or refs). Re-check before relying on this status. No application code should be assumed deployed.
-- Existing site roots were previously found to contain only placeholder `index.html` files. Re-audit before any replacement.
+- PostgreSQL cluster `17/main` is online on port `5432`. Databases present: `leadpulse_uk` (owner `postgres`), `postgres`, and `template1`. The only non-system schema found in the inspected databases was `public` in `leadpulse_uk`. Login role `leadpulse_uk` exists and is non-superuser; the `leadpulse_uk_grp` role exists without login. No database, role, schema, extension, or data was changed during this audit.
+- Docker Engine 29.1.3 is installed and responding; audit found zero containers and zero Docker volumes.
+- `/opt/leadpulse` contains only `.git`, `README.md`, `LEADPULSE_SOURCE_OF_TRUTH.md`, and `AGENT_INSTRUCTIONS.md`. No application source, package manifest, or PM2 ecosystem configuration was found. `/opt/campaign-engine` is absent.
+- `pm2 list` returned no managed applications. No PM2 ecosystem configuration was found in the inspected application and web-root paths. Worker entry points and memory limits therefore cannot be validated against deployed code.
+- The host has a local MySQL service/databases for hosting infrastructure. This does not establish the engine or endpoint of the external lead-source dataset.
+- GitHub repository `raaduns-stack/leadpulse` has a `main` branch and a documentation review branch. No application implementation is present in the audited `/opt/leadpulse` checkout.
 - FASTPANEL, Nginx, Apache, PHP-FPM, Exim, Dovecot, ProFTPD, PostgreSQL, MySQL, Fail2ban and existing unrelated hosted sites/mail services are protected infrastructure. Do not remove, reconfigure or interrupt them without explicit CTO approval and dependency checks.
 
-## 9. Known specification caveats requiring engineering validation
+## 9. Resolved decisions and remaining engineering gates
 
-- The handoff contains both a single-VPS/private-loopback topology and earlier multi-node/subdomain examples. The confirmed MVP is single VPS; do not implement multi-node networking or subdomains.
-- The specification's Listmonk separate PostgreSQL sidecar and the project rule of one persistent production application database need an explicit data-boundary interpretation before provisioning any additional persistent database. Do not silently add a development/staging DB or alter the existing production DB contract.
-- The source MySQL connector's actual host, read-only account, SSL settings and schema mapping must be tested before enabling discovery.
-- Sender-relay examples in the specification require transactional/concurrency review before production use. In particular, hold a checked-out database client for the complete transaction, keep quota reservation and suppression check atomic with dispatch authorization, and implement genuine multi-sender selection and secret decryption; do not copy placeholder logic into production.
-- Validate Listmonk path-prefix compatibility at `/campaigns` before declaring the portal route complete.
+### 9.1 Database topology — CTO decision, 2026-12-28
+
+The CTO selected **Option A**: exactly one PostgreSQL instance and one persistent application database for the production application. Component data must be isolated by schema within that same database, but only if each component (especially Listmonk) demonstrably supports the required schema selection, migrations, extensions, and ownership model.
+
+- Use the existing host PostgreSQL 17 cluster as the target instance; do not deploy the handoff's `listmonk-db` PostgreSQL 16 container or its `listmonk_pgdata` persistent volume.
+- No second logical application database, remote campaign database, staging database, or development database is permitted.
+- `DATABASE_URL` is the canonical LeadPulse application connection to the single approved database.
+- `CAMPAIGN_DATABASE_URL`, if retained as a component-specific connection alias, must resolve to the same PostgreSQL instance and the same database; it must not create a second database boundary. Its role/schema permissions remain subject to compatibility testing.
+- `REMOTE_CAMPAIGN_DATABASE_URL` is not part of the single-VPS MVP runtime contract and must not be used.
+- The final database name, ownership, roles, schema names, grants, and migration ownership are not yet frozen. Existing host inventory is evidence only; do not create, rename, alter, migrate, or drop any database, role, schema, or grant until the Listmonk compatibility spike and a read-only permission design are reviewed.
+- Required gate: prove that the selected Listmonk version can connect to the one approved database while isolating its objects from LeadPulse, without requiring a separate database or sidecar. If it cannot, stop and return to the CTO; do not silently violate Option A.
+
+### 9.2 Source database engine
+
+The technical specification calls for a configurable source connector (`engine`, host, port, database, table, read-only credentials and SSL mode) and dynamic field mapping. The actual external source engine, endpoint, schema and read-only account have not been verified. `trustedg_alpha-marketing-saas.clients` is the specified dataset/table reference, not proof of a MySQL or PostgreSQL engine. The host's local MySQL installation is unrelated evidence. Verify the external connector using an approved read-only connection before enabling discovery; never infer its engine from local services.
+
+### 9.3 PM2 process contract — audit decision, 2026-12-28
+
+The CTO selected **audit actual implementation first**. The read-only audit found no PM2-managed applications, no ecosystem configuration in the inspected paths, no application source tree, and no `/opt/campaign-engine`. Consequently, no worker entry point, process name, shutdown timeout, or memory limit is verified. Do not choose either draft contract or create a PM2 configuration until implementation files exist and their actual entry points and runtime memory behavior can be checked.
+
+Known draft drift to reconcile against real code: dashboard name `web-dashboard` vs `leadpulse-web`; crawler script `dist/workers/daemon.js` vs `dist/workers/crawleeDaemon.js`; crawler memory cap `2G` vs `1500M`; enrichment cap `512M` vs `768M`; and reply-poller script path differences. The eventual PM2 contract must be recorded in one version-controlled `ecosystem.config.js` and must match built artifacts.
+
+### 9.4 Other mandatory engineering gates
+
+- The handoff contains earlier multi-node/subdomain examples. The confirmed MVP is single VPS; do not implement multi-node networking or subdomains.
+- Sender-relay examples require transactional/concurrency review before production use. Hold a checked-out database client for the complete transaction, keep quota reservation and suppression check atomic with dispatch authorization, and implement genuine multi-sender selection and secret decryption; do not copy placeholder logic into production.
+- Validate Listmonk path-prefix compatibility at `/campaigns` before declaring the portal route complete: base URL, static assets, API calls, redirects, login/session cookies and Nginx behavior.
+- No database provisioning, migration, container startup, PM2 process creation, or production deployment is authorized by this documentation update. Compatibility checks must pass first.
 
 ## 10. Source documents
 
-1. **Engineering specification for LeadPulse (CrawlForge).pdf** — Technical Specification v2.2; product scope, architecture, data pipeline, security, integrations, deployment and acceptance gates.
-2. **LeadPulse (CrawlForge) - Engineering Handoff Pack v2.2.pdf** — confirmed MVP deployment choices, service contracts, Docker topology and operational handoff.
+1. **Engineering specification for LeadPulse (CrawlForge).pdf** — supplied PDF artifact of Technical Specification v2.2; product scope, architecture, data pipeline, security, integrations, deployment and acceptance gates.
+2. **LeadPulse (CrawlForge) - Engineering Handoff Pack v2.2.pdf** — supplied PDF artifact of the v2.2 handoff pack; deployment choices, service contracts, Docker topology and operational handoff. The supplied project artifact is a PDF export; the original Drive authoring format was not independently verified.
 
-The PDFs are the detailed technical references. This file captures the current agreed project decisions and flags unresolved conflicts; it does not silently rewrite the specifications.
+These supplied PDF artifacts are the detailed technical references. This file records later CTO decisions and verified server audit findings without silently rewriting the specifications.
