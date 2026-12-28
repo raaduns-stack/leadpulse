@@ -91,9 +91,9 @@ Expected local service ports from the specifications include dashboard 3000, Lis
 - PostgreSQL cluster `17/main` is online on port `5432`. Databases present: `leadpulse_uk` (owner `postgres`), `postgres`, and `template1`. The only non-system schema found in the inspected databases was `public` in `leadpulse_uk`. Login role `leadpulse_uk` exists and is non-superuser; the `leadpulse_uk_grp` role exists without login. No database, role, schema, extension, or data was changed during this audit.
 - Docker Engine 29.1.3 is installed and responding; audit found zero containers and zero Docker volumes.
 - `/opt/leadpulse` contains only `.git`, `README.md`, `LEADPULSE_SOURCE_OF_TRUTH.md`, and `AGENT_INSTRUCTIONS.md`. No application source, package manifest, or PM2 ecosystem configuration was found. `/opt/campaign-engine` is absent.
-- `pm2 list` returned no managed applications. No PM2 ecosystem configuration was found in the inspected application and web-root paths. Worker entry points and memory limits therefore cannot be validated against deployed code.
+- `pm2 list` returned no managed applications. No PM2 ecosystem configuration was found in the inspected application and web-root paths. Worker entry points and memory limits therefore cannot be validated against deployed code. Open PR #1's starter skeleton does not provide the crawler/enrichment/sync/scheduler/relay worker artifacts needed to freeze the PM2 contract.
 - The host has a local MySQL service/databases for hosting infrastructure. This does not establish the engine or endpoint of the external lead-source dataset.
-- GitHub repository `raaduns-stack/leadpulse` has a `main` branch and a documentation review branch. No application implementation is present in the audited `/opt/leadpulse` checkout.
+- GitHub repository `raaduns-stack/leadpulse` has `main` plus open bootstrap and documentation PRs. Open PR #1 contains a starter Node/TypeScript/PostgreSQL skeleton and CI workflow; it is not present in the audited `/opt/leadpulse` production checkout and is not a deployed application.
 - FASTPANEL, Nginx, Apache, PHP-FPM, Exim, Dovecot, ProFTPD, PostgreSQL, MySQL, Fail2ban and existing unrelated hosted sites/mail services are protected infrastructure. Do not remove, reconfigure or interrupt them without explicit CTO approval and dependency checks.
 
 ## 9. Resolved decisions and remaining engineering gates
@@ -125,6 +125,7 @@ Known draft drift to reconcile against real code: dashboard name `web-dashboard`
 - The handoff contains earlier multi-node/subdomain examples. The confirmed MVP is single VPS; do not implement multi-node networking or subdomains.
 - Sender-relay examples require transactional/concurrency review before production use. Hold a checked-out database client for the complete transaction, keep quota reservation and suppression check atomic with dispatch authorization, and implement genuine multi-sender selection and secret decryption; do not copy placeholder logic into production.
 - Validate Listmonk path-prefix compatibility at `/campaigns` before declaring the portal route complete: base URL, static assets, API calls, redirects, login/session cookies and Nginx behavior.
+- Open PR #1's `.github/workflows/ci.yml` defines an ephemeral PostgreSQL 17 service named `leadpulse_ci` on a GitHub-hosted CI runner for integration tests. It is runner-scoped and disposable, is not a production/staging/development database, and must never connect to or use production data or credentials. This CI-only test service is distinct from persistent application infrastructure.
 - No database provisioning, migration, container startup, PM2 process creation, or production deployment is authorized by this documentation update. Compatibility checks must pass first.
 
 ## 10. Source documents
