@@ -46,7 +46,7 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$PRODUCTION_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
-          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "$PRODUCTION_USER@$PRODUCTION_HOST" 'test "$(node -p "process.versions.node.split(\x22.\x22)[0]")" -ge 22 && command -v npm >/dev/null && command -v pm2 >/dev/null && command -v rsync >/dev/null'
+          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "$PRODUCTION_USER@$PRODUCTION_HOST" 'node --version | grep -Eq "^v(22|2[3-9]|[3-9][0-9])\\." && command -v npm >/dev/null && command -v pm2 >/dev/null && command -v rsync >/dev/null'
 
       - name: Transfer exact release
         env:
