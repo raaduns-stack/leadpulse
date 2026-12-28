@@ -29,3 +29,9 @@ test('password hash verifies without storing plaintext', async () => {
   assert.equal(await security.verifyPassword('correct horse battery staple', hash), true);
   assert.equal(await security.verifyPassword('wrong password', hash), false);
 });
+
+test('session JWT rejects invalid claim types, roles and identifiers', () => {
+  assert.equal(security.verifySession(security.signSession('not-a-user-id', 'd2719a7d-2b88-4a5f-9e6c-9b71a9e5cc3d', 'admin')), null);
+  assert.equal(security.verifySession(security.signSession('42', 'not-a-uuid', 'admin')), null);
+  assert.equal(security.verifySession(security.signSession('42', 'd2719a7d-2b88-4a5f-9e6c-9b71a9e5cc3d', 'root')), null);
+});
