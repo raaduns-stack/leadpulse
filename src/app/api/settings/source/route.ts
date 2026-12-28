@@ -36,7 +36,8 @@ export async function PUT(request: NextRequest) {
   if (!isSameOriginRequest(request)) return forbidden();
   const pool = createDatabasePool();
   try {
-    if (!(await isAdmin(request, pool))) return forbidden();
+    const status = await adminStatus(request, pool);
+    if (status) return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status, headers: { 'Cache-Control': 'no-store' } });
     let input;
     try { input = validateSourceConnectorInput(await request.json()); }
     catch (error) {
