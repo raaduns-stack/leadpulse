@@ -5,12 +5,14 @@
 Technical Specification v2.2 section 6.3 defines the unified authentication requirement:
 
 - A central authentication gateway serves the LeadPulse applications.
-- Successful login issues an HttpOnly, Secure JWT cookie scoped to the parent domain.
+- Successful login issues an HttpOnly, Secure JWT cookie scoped to the production parent domain.
 - Nginx uses `auth_request` against the central authentication endpoint.
 - Moving between Discovery & Leads and Campaigns must not require a second login.
 - `MASTER_ENCRYPTION_KEY` is loaded from the bootstrap `.env` and used for AES-256-GCM credential/API-key encryption.
 - On first run, `/setup` guides initial admin creation and permanently locks once the first admin exists.
 - Ongoing admin user management belongs under `/settings/users`.
+
+The production-domain target is `leadspulse.uk`; the application production cookie scope is configured for that domain. The cookie domain must be kept aligned with any future first-party subdomains used by Discovery and Campaigns.
 
 The approved CTO database decision also requires one persistent application PostgreSQL database. The older separate Listmonk database example in the handoff is superseded by that decision; do not create a second database.
 
@@ -40,7 +42,7 @@ If the documented requirements cannot be met by the pinned Listmonk release, sto
 ## Current implementation status (2026-12-28)
 
 - LeadPulse central users and DB-backed sessions: implemented on PR #3; CI passed, review pending.
-- Parent-domain cookie: implemented on PR #3; proxy integration verification pending.
+- Parent-domain cookie: implemented on PR #3; application cookie scope updated for `leadspulse.uk` on this branch; proxy integration verification pending.
 - PostgreSQL account lockout: implemented and integration-tested on ephemeral PostgreSQL 17.
 - Nginx `auth_request`: not implemented.
 - Unified Campaigns authentication: not verified against the pinned Listmonk release.
