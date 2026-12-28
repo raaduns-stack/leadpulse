@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { readSessionCookie, verifySession } from './security.js';
+import { readSessionCookie, verifySession } from './security';
 
 export interface AuthenticatedUser { id: string; email: string; role: string; }
 
