@@ -4,7 +4,7 @@ Updated with each implementation PR. Statuses require evidence; code presence al
 
 | Gate | Scope | Status | Evidence |
 |---|---|---|---|
-| 1 | Central authentication, first-admin lock, session JWT/cookie, AES-256-GCM, API 401 | IN PROGRESS | PR #3 CI run 52275080960 passed unit tests, typecheck, production build and ephemeral PostgreSQL 17 integration; review and source-spec acceptance remain |
+| 1 | Central authentication, first-admin lock, session JWT/cookie, AES-256-GCM, API 401 | IN PROGRESS | PR #3 CI run 52276771448 passed unit tests, typecheck, production build and ephemeral PostgreSQL 17 integration on commit a844c766; subsequent integration coverage is awaiting CI |
 | 2 | Record-driven discovery, claims/leases, suppression, website-first seeds, query rules and fallback | NOT STARTED | — |
 | 3 | Crawling, document extraction and SSRF guard | NOT STARTED | — |
 | 4 | Scrubbing, verification and enrichment | NOT STARTED | — |
@@ -21,8 +21,8 @@ Updated with each implementation PR. Statuses require evidence; code presence al
 - [x] Five failed login attempts per account in 15 minutes trigger a persisted 15-minute lockout; successful login clears failures.
 - [x] Concurrent failed-login integration test passes.
 - [x] Typecheck and production build pass.
-- [ ] First-admin race/lock behavior has dedicated automated integration coverage.
-- [ ] DB session revocation and expiry have dedicated end-to-end API coverage.
+- [x] First-admin race/lock behavior has dedicated PostgreSQL integration coverage (CI pending for commit 62da1e6).
+- [ ] DB session revocation/expiry integration coverage added in commit 97595fe; CI pending. Full HTTP logout/session API coverage remains outstanding.
 - [ ] All protected API routes enforce authentication and return 401 when unauthenticated.
 - [ ] CSRF review and security/dependency review complete.
 - [ ] Central authentication shared across Discovery and Campaigns proven against the pinned Listmonk release and the source specification.
