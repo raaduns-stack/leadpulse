@@ -41,6 +41,18 @@ async function loadMigrations() {
   return migrations;
 }
 
+async function countUntrackedPublicObjects(client) {
+  const result = await client.query(`
+    SELECT COUNT(*)::int AS count
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'public'
+       AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
+       AND c.relname <> 'schema_migrations'
+  `);
+  return result.rows[0].count;
+}
+
 async function main() {
   const client = new Client({
     connectionString: process.env.DATABASE_URL,
@@ -53,18 +65,28 @@ async function main() {
     await client.query('SELECT pg_advisory_lock(hashtext($1))', [LOCK_KEY]);
     locked = true;
 
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS public.schema_migrations (
-        migration_name TEXT PRIMARY KEY,
-        checksum CHAR(64) NOT NULL,
-        applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `);
-
     const migrations = await loadMigrations();
-    const recorded = await client.query(
-      'SELECT migration_name, checksum FROM public.schema_migrations ORDER BY migration_name',
-    );
+    const relation = await client.query("SELECT to_regclass('public.schema_migrations') IS NOT NULL AS present");
+    const ledgerPresent = relation.rows[0].present;
+
+    if (mode === '--apply') {
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS public.schema_migrations (
+          migration_name TEXT PRIMARY KEY,
+          checksum CHAR(64) NOT NULL,
+          applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+    } else if (!ledgerPresent) {
+      if (await countUntrackedPublicObjects(client)) {
+        fail('Untracked public schema objects exist without migration history. Refusing automatic baseline/adoption; reconcile the existing schema explicitly.');
+      }
+      fail(`Migration ledger is absent; pending migrations: ${migrations.map(item => item.name).join(', ')}`);
+    }
+
+    const recorded = ledgerPresent || mode === '--apply'
+      ? await client.query('SELECT migration_name, checksum FROM public.schema_migrations ORDER BY migration_name')
+      : { rows: [] };
     const applied = new Map(recorded.rows.map(row => [row.migration_name, row.checksum.trim()]));
     const available = new Set(migrations.map(item => item.name));
 
@@ -74,18 +96,8 @@ async function main() {
       if (current.checksum !== checksum) fail(`Applied migration checksum changed: ${name}`);
     }
 
-    if (applied.size === 0) {
-      const existing = await client.query(`
-        SELECT COUNT(*)::int AS count
-          FROM pg_class c
-          JOIN pg_namespace n ON n.oid = c.relnamespace
-         WHERE n.nspname = 'public'
-           AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
-           AND c.relname <> 'schema_migrations'
-      `);
-      if (existing.rows[0].count > 0) {
-        fail('Untracked public schema objects exist without migration history. Refusing automatic baseline/adoption; reconcile the existing schema explicitly.');
-      }
+    if (applied.size === 0 && await countUntrackedPublicObjects(client) > 0) {
+      fail('Untracked public schema objects exist without migration history. Refusing automatic baseline/adoption; reconcile the existing schema explicitly.');
     }
 
     const pending = migrations.filter(item => !applied.has(item.name));
