@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-process.env.NODE_ENV = 'production';\nprocess.env.MASTER_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+process.env.NODE_ENV = 'production';
+process.env.MASTER_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
 const security = await import('../../src/security.ts');
 
 test('AES-256-GCM encrypt/decrypt round trip', () => {
@@ -38,15 +39,16 @@ test('session JWT rejects invalid claim types, roles and identifiers', () => {
 
 test('production session cookie uses shared parent-domain scope and security flags', () => {
   const c = security.sessionCookie('test-token');
-  assert.match(c, /(?:^|; )Domain=\\.leadpulse\\.uk(?:;|$)/);
+  assert.match(c, /(?:^|; )Domain=\.leadpulse\.uk(?:;|$)/);
   assert.match(c, /(?:^|; )Secure(?:;|$)/);
   assert.match(c, /(?:^|; )HttpOnly(?:;|$)/);
   assert.match(c, /(?:^|; )SameSite=Lax(?:;|$)/);
-  assert.doesNotMatch(c, /leadspulse\\.uk/);
+  assert.doesNotMatch(c, /leadspulse\.uk/);
 });
+
 test('production logout cookie clears the same parent-domain scope', () => {
   const c = security.clearSessionCookie();
-  assert.match(c, /(?:^|; )Domain=\\.leadpulse\\.uk(?:;|$)/);
+  assert.match(c, /(?:^|; )Domain=\.leadpulse\.uk(?:;|$)/);
   assert.match(c, /(?:^|; )Max-Age=0(?:;|$)/);
   assert.match(c, /(?:^|; )Secure(?:;|$)/);
 });
