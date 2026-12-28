@@ -28,6 +28,6 @@ Updated with each implementation PR. Statuses require evidence; code presence al
 - [ ] No secrets or plaintext credentials appear in responses/logs.
 - [ ] CTO reviews and accepts the gate before Gate 2 begins.
 
-Unified Campaigns login contract and compatibility gate: `docs/AUTHENTICATION_INTEGRATION.md`. Nginx `auth_request` and Listmonk session/RBAC compatibility remain unimplemented/unverified.
+Unified Campaigns login contract and OIDC integration gate: `docs/AUTHENTICATION_INTEGRATION.md`. Listmonk native OIDC is documented; LeadPulse OIDC provider, Listmonk client configuration, Nginx `/campaigns` proxy and single-database compatibility remain unimplemented/unverified.
 
 No production migration or deployment is performed by this feature branch.
