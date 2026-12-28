@@ -5,9 +5,9 @@
 Technical Specification v2.2 section 6.3 requires central authentication, an HttpOnly/Secure JWT cookie scoped to the parent domain, Nginx `auth_request`, and no second login when switching between Discovery & Leads and Campaigns. `MASTER_ENCRYPTION_KEY` remains a bootstrap secret used for AES-256-GCM encryption. First-run `/setup` permanently locks after the first admin is created.
 
 Production hosts:
-- LeadPulse: `https://leadpulse.uk`
-- Campaigns: `https://campaigns.leadpulse.uk`
-- Shared cookie domain: `.leadpulse.uk`
+- LeadPulse: `https://leadspulse.uk`
+- Campaigns: `https://campaigns.leadspulse.uk`
+- Shared cookie domain: `.leadspulse.uk`
 
 The application must set and clear the same parent-domain cookie; production attributes are HttpOnly, Secure, SameSite=Lax and Path=/.
 
@@ -30,13 +30,13 @@ The Listmonk database is logical isolation on the existing server, not another s
 - The subrequest forwards the browser's `leadpulse_session` cookie. A 2xx authorizes; 401 rejects; 5xx fails closed.
 - Listmonk's API credential is server-to-server only, not an end-user login substitute.
 - Nginx perimeter authentication does not itself prove that Listmonk's own login UI is transparently SSO-integrated. Verify the pinned Listmonk release's UI/session behavior before enabling Campaigns for users.
-- Verify Listmonk redirects, static assets, API calls and URL/base-path behavior on `campaigns.leadpulse.uk`.
+- Verify Listmonk redirects, static assets, API calls and URL/base-path behavior on `campaigns.leadspulse.uk`.
 - Listmonk binds to loopback/internal networking only; port 9000 is never public.
 - No OIDC, credential injection, frontend patch or custom Listmonk build is assumed.
 
 ## Prepared configuration and health contract
 
-- Nginx review templates: `deploy/nginx/leadpulse.uk.conf.template`, `deploy/nginx/campaigns.leadpulse.uk.conf.template`, and `deploy/nginx/leadpulse-auth.conf.template`.
+- Nginx review templates: `deploy/nginx/leadspulse.uk.conf.template`, `deploy/nginx/campaigns.leadspulse.uk.conf.template`, and `deploy/nginx/leadpulse-auth.conf.template`.
 - `/api/health` is process liveness and does not depend on PostgreSQL.
 - `/api/ready` checks PostgreSQL connectivity and presence of `users`, `user_sessions`, and `login_attempt_limits`; it returns only generic status.
 - Login, logout, session introspection, first-run setup and health endpoints are explicit public Nginx exceptions. Other API routes are protected by `auth_request`.
