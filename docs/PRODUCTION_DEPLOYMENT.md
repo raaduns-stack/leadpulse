@@ -1,15 +1,32 @@
 # Production deployment
 
-## Production domain
+## Approved production domain and routing
 
-The approved production-domain target is `leadspulse.uk`. This repository change updates the application session-cookie scope only. It does not register the domain, change public DNS, issue TLS certificates, or alter FASTPANEL/Nginx. The domain must be registered and its authoritative DNS provider confirmed before cutover.
+The CTO-approved production routing contract is:
 
-Target public topology after the domain is secured:
+- LeadPulse: `https://leadspulse.uk`
+- Listmonk Campaigns: `https://campaigns.leadspulse.uk`
+- Cookie scope: `.leadspulse.uk`
+- Production VPS: `169.58.178.201`
 
-- `leadspulse.uk` and `www.leadspulse.uk` resolve to the production VPS.
-- FASTPANEL-managed Nginx terminates HTTPS and proxies application requests to `127.0.0.1:3000`.
-- A valid certificate covers the apex and `www` hostnames.
-- Existing mail-related DNS records are preserved during the DNS migration.
+Subdomain routing supersedes the earlier `/campaigns` path-prefix proposal. Do not install a production Listmonk path-prefix vhost or use `https://leadspulse.uk/campaigns` as the Campaigns URL.
+
+The domain is expected to be registered on 2026-12-29. Cloudflare is the approved DNS provider. Until registration and zone access are verified, DNS and public vhost cutover remain pending.
+
+## DNS and TLS rollout order
+
+After registration and Cloudflare zone availability are confirmed:
+
+1. Inventory existing DNS records and preserve all mail/security/verification records, including MX, SPF, DKIM and DMARC.
+2. Create A records for `@`, `www` and `campaigns`, each targeting `169.58.178.201`.
+3. Set all three records to **DNS only** (Cloudflare proxy off).
+4. Verify authoritative DNS resolution and direct origin connectivity for each hostname.
+5. Configure the FASTPANEL/Nginx vhosts for `leadspulse.uk`, `www.leadspulse.uk` and `campaigns.leadspulse.uk`, preserving unrelated FASTPANEL configuration. Campaigns must use the approved Nginx `auth_request` boundary.
+6. Issue and verify valid origin TLS certificates covering the required hostnames. Confirm SNI, certificate chain, hostname coverage and HTTPS behavior directly against the origin.
+7. Verify LeadPulse routes, Campaigns auth pass/reject/fail-closed behavior, session cookie scope, upstream isolation and real Listmonk UI/session behavior.
+8. Only after origin DNS, TLS and application checks pass, enable Cloudflare proxy for the approved records and repeat external HTTPS/auth checks.
+
+Do not enable the Cloudflare proxy before valid origin TLS and direct-origin verification. Do not overwrite the existing FASTPANEL vhost wholesale or interrupt unrelated hosted sites/services.
 
 ## Deployment workflow
 
@@ -38,18 +55,12 @@ The PM2 definition in `ecosystem.config.js` currently starts only the implemente
 
 ## Database and infrastructure boundary
 
-This workflow does not run migrations, create databases/roles/schemas, change Nginx/FASTPANEL configuration, or start/stop unrelated services. Production migrations require a separately reviewed and authorized operation against the single production application database.
+This workflow does not run migrations, create databases/roles/schemas, change Nginx/FASTPANEL configuration, or start/stop unrelated services. Production migrations require a separately reviewed and authorized operation against the single production application database server.
 
 A successful GitHub Actions deployment is not proof that every product gate is complete; verify the public routes and application behavior after deployment.
 
-## Domain cutover checklist — pending
+## Gate 1 status
 
-1. Confirm domain registration and authoritative DNS provider for `leadspulse.uk`.
-2. Inventory existing DNS records; preserve MX, SPF, DKIM, DMARC and any verification records.
-3. Point apex and `www` web records to the production VPS only after registration is confirmed.
-4. Add the domain in FASTPANEL and configure its managed reverse proxy to `127.0.0.1:3000`.
-5. Issue and verify TLS for apex and `www`.
-6. Verify root, login, setup, protected dashboard and health routes over public HTTPS.
-7. Verify session creation, refresh/use, logout and cookie domain on `leadspulse.uk`.
-8. Update external callback URLs and any configured tracking/webhook hostnames after inventory.
-9. Keep the old hostname untouched until the new domain is live and accepted; do not redirect an unrelated owner's domain.
+Gate 1 remains **ON HOLD**. Draft PR #13 and PRs #7–#12 remain unmerged. Domain registration, DNS, origin TLS, production vhost integration, Listmonk provisioning/runtime, real-session SSO and final Gate 1 acceptance evidence remain pending.
+
+This document update is review-only. It does not register the domain, change DNS, install vhosts, issue certificates, provision databases/roles, deploy Listmonk or modify production services.
