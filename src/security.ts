@@ -4,7 +4,7 @@ import bcrypt from 'bcryptjs';
 const SESSION_TTL_SECONDS = 60 * 60 * 12;
 const COOKIE_NAME = 'leadpulse_session';
 // Production cookie scope follows the approved LeadPulse production domain.
-const COOKIE_DOMAIN = process.env.NODE_ENV === 'production' ? 'leadspulse.uk' : undefined;
+// Share the central session with first-party subdomains (leadpulse.uk and campaigns.leadpulse.uk).\nconst COOKIE_DOMAIN = process.env.NODE_ENV === 'production' ? '.leadpulse.uk' : undefined;
 
 function masterKey(): Buffer {
   const value = process.env.MASTER_ENCRYPTION_KEY;
