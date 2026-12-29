@@ -6,7 +6,7 @@
 **Production domain:** https://leadpulse.uk  
 **Campaigns subdomain:** https://campaigns.leadpulse.uk  
 **Shared cookie scope:** `.leadpulse.uk`  
-**Production host:** 169.58.178.201 (Ubuntu 22.04.5 LTS, FASTPANEL)  
+**Production host:** 169.58.178.201 (Ubuntu 22.04.5 LTS, FASTPANEL; v2.2 spec notes Ubuntu 24.04 LTS as non-binding upstream assumption)  
 **Last baseline audit:** 2026-12-28  
 **Last source-of-truth reconciliation:** 2026-12-29
 
@@ -63,7 +63,7 @@ Expected local service ports from the specifications include dashboard `3000`, L
 
 ## 6. Security and privacy baseline
 
-- Central parent-domain authentication; use secure `HttpOnly` cookies scoped to `.leadspulse.uk` and protect all dashboard APIs (unauthenticated API calls return `401`). First-run `/setup` locks once the first admin exists.
+- Central parent-domain authentication; use secure `HttpOnly` cookies scoped to `.leadpulse.uk` and protect all dashboard APIs (unauthenticated API calls return `401`). First-run `/setup` locks once the first admin exists.
 - Encrypt stored source/sender/API credentials using AES-256-GCM (`MASTER_ENCRYPTION_KEY`) with key-version support; mask/redact on read and never log secrets or raw PII.
 - Restrict PM2 controls to explicit process/action allowlists using `execFile` (no shell interpolation).
 - Keep PostgreSQL, SMTP relay, Listmonk, SearXNG, smolagents, and Reacher private/loopback; Nginx HTTPS ingress only (ports 80/443).
