@@ -20,6 +20,7 @@ interface Task<TInput, TOutput> {
   resolve: (value: TOutput) => void;
   reject: (reason: Error) => void;
   signal?: AbortSignal;
+  timeoutMs: number;
   abort?: () => void;
   timer?: ReturnType<typeof setTimeout>;
 }
@@ -69,6 +70,7 @@ export class WorkerPool<TInput, TOutput> {
         resolve,
         reject,
         signal: options.signal,
+        timeoutMs: options.timeoutMs ?? this.options.taskTimeoutMs,
       };
       if (options.signal) {
         task.abort = () => {
@@ -83,6 +85,10 @@ export class WorkerPool<TInput, TOutput> {
           if (slot) this.failSlot(slot, new Error('Worker task aborted'));
         };
         options.signal.addEventListener('abort', task.abort, { once: true });
+      }
+      if (!Number.isInteger(task.timeoutMs) || task.timeoutMs < 1) {
+        this.rejectTask(task, new Error('Worker task timeout must be a positive integer'));
+        return;
       }
       this.queue.push(task);
       this.pump();
@@ -153,8 +159,7 @@ export class WorkerPool<TInput, TOutput> {
       }
       if (!task) break;
       slot.current = task;
-      const timeout = task.signal ? Math.min(this.options.taskTimeoutMs, this.options.taskTimeoutMs) : this.options.taskTimeoutMs;
-      task.timer = setTimeout(() => this.failSlot(slot, new Error('Worker task timed out')), timeout);
+      task.timer = setTimeout(() => this.failSlot(slot, new Error('Worker task timed out')), task.timeoutMs);
       try {
         slot.worker.postMessage({ id: task.id, payload: task.payload });
       } catch (error) {
