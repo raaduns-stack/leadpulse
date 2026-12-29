@@ -51,7 +51,7 @@ The handoff DDL includes, among others:
 - `seed_urls` — discovered URL, domain, source record, campaign, hop depth, queue state and retry metadata.
 - Additional lead, user, suppression and campaign-related objects described in the original DDL.
 
-**Important:** use exact column types, constraints, indexes, defaults and foreign keys from the original handoff PDF when authoring migrations. This Markdown summary is not a replacement for exact DDL.
+**Important:** the handoff DDL is one historical input, not an independently executable schema authority. Reconcile every conflicting type, constraint, default, index and foreign key against [POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md](POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md) and the immutable PDFs. No migration may be authored/executed until the proposed canonical choices and Listmonk compatibility gate are approved.
 
 ### 1.2 Database topology — CTO override
 
