@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     if(config.source_db_engine==='mysql') {
       const mysql=await import('mysql2/promise');
       const connection=await mysql.createConnection({host:destination.address,port:config.source_db_port,database:config.source_db_name,
-        user:config.source_db_user,password,ssl:sourceTlsOptions(destination,config.source_db_ssl)||undefined,
+        user:config.source_db_user,password,ssl:sourceTlsOptions(destination, config.source_db_ssl)||undefined,
         connectTimeout:5000,multipleStatements:false});
       try {
         await connection.query('START TRANSACTION READ ONLY');
@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
     } else if(config.source_db_engine==='postgres') {
       const {Client}=await import('pg');
       const client=new Client({host:destination.address,port:config.source_db_port,database:config.source_db_name,
-        user:config.source_db_user,password,ssl:sourceTlsOptions(destination,config.source_db_ssl),
+        user:config.source_db_user,password,ssl:sourceTlsOptions(destination, config.source_db_ssl),
         connectionTimeoutMillis:5000,statement_timeout:5000});
       await client.connect();
       try {
