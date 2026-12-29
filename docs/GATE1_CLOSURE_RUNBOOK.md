@@ -23,3 +23,10 @@ Read-only audit of the production host found the following blockers; no producti
 - Database service and Nginx are active. No database, role, schema, DNS, certificate, Nginx or service changes were made.
 
 **Gate 1 remains open.** Public DNS, valid origin TLS, Nginx fail-closed `auth_request`, Listmonk deployment/database compatibility, and end-to-end shared-cookie SSO/revocation must be completed and verified before acceptance. FASTPANEL/Nginx and public DNS changes require CTO direction under `AGENT_INSTRUCTIONS.md`.
+
+## Deployment workflow status — 2026-12-29
+
+- Main CI passed on merge commit `d524be84a04ba4a4aca1eb8b237cb5b986d09995` (run `52564925769`).
+- The automatic production deployment run `52565096778` failed before SSH because GitHub Actions secret `PRODUCTION_HOST` is missing. The workflow also requires `PRODUCTION_USER`, `PRODUCTION_SSH_KEY` and `PRODUCTION_KNOWN_HOSTS`; the run exposed all four as unset.
+- No release transfer, production build, PM2 activation or production change occurred in that deployment run.
+- Do not merge additional production-bound PRs until all four repository Actions secrets are configured and a deployment run succeeds.
