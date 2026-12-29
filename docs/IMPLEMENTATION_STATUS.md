@@ -4,8 +4,10 @@
 
 | Workstream / Gate | Status | Notes / Evidence |
 | --- | --- | --- |
-| Root authority & routing alignment (`leadpulse.uk` / `campaigns.leadpulse.uk`, `.leadpulse.uk`) | `IN PROGRESS` | PR #18 (`docs/update-source-of-truth-v2.2`) |
-| `docs/` baseline sync (auth, deployment, status) | `IN PROGRESS` | PR #20 (`docs/sync-docs-baseline-v2.2`); note that `docs/IMPLEMENTATION_STATUS.md` is updated here alongside PR #18 |
+| Root authority & routing alignment (`leadspulse.uk` / `campaigns.leadspulse.uk`, `.leadspulse.uk`) | `IMPLEMENTED` | Merged via PR #18 (`b5ef390`) |
+| `docs/` baseline sync (auth, deployment, status) | `IN PROGRESS` | PR #20 (`docs/sync-docs-baseline-v2.2`) |
+| DDL & config drift reconciliation | `IN PROGRESS` | PR #21 (`docs/ddl-drift-reconciliation-v2.2`) |
+| PR triage & merge sequence plan | `IN PROGRESS` | PR #22 (`docs/pr-triage-and-reconciliation-v2.2`) |
 | Gate 1 Auth & security foundation | `IN PROGRESS` | PRs #3 (merged), #7, #13–#14 (pending review/reconciliation) |
 | CI & migration integrity controls | `IN PROGRESS` | PR #16 |
 | Gate 2 Source connector & bucketed claims/leases | `IN PROGRESS` | PRs #9–#12, #17 (draft/reconciled stack; live source connection gated) |

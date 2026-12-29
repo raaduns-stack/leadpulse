@@ -1,7 +1,7 @@
 # LeadPulse — Production Deployment Baseline
 
 ## Host & OS Baseline
-- Canonical domain: `leadpulse.uk` (Campaigns: `campaigns.leadpulse.uk`)
+- Canonical domain: `leadspulse.uk` (Campaigns: `campaigns.leadspulse.uk`)
 - Audited host: `169.58.178.201` (**Ubuntu 22.04.5 LTS**, FASTPANEL). The v2.2 spec's Ubuntu 24.04 LTS note is a non-binding upstream assumption.
 - Protected infrastructure: FASTPANEL, Nginx, Apache, PHP-FPM, Exim, Dovecot, ProFTPD, PostgreSQL, MySQL, Fail2ban, and unrelated hosted sites.
 
