@@ -34,7 +34,7 @@ The account must have Node.js 22+, npm, PM2 and rsync installed. It must be able
 - Installs locked dependencies, builds Next.js, atomically switches `/opt/leadpulse/current`, reloads the `web-dashboard` PM2 process and checks `http://127.0.0.1:3000/api/health`.
 - Restores the previous release if activation or the health check fails.
 
-The PM2 definition in `ecosystem.config.js` currently starts only the implemented Next.js dashboard. Worker, campaign-engine, Docker, Nginx and PostgreSQL lifecycle changes are deliberately not part of this workflow.
+The repository's current `ecosystem.config.js` defines only the Next.js dashboard process (`web-dashboard`) at `/opt/leadpulse/current`; this does not establish that production has that process or release path deployed. Worker, campaign-engine, Docker, Nginx and PostgreSQL lifecycle changes are deliberately not part of this workflow. Keep deployment target/path claims tied to verified workflow and server evidence.
 
 ## Database and infrastructure boundary
 
