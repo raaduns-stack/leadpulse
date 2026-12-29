@@ -46,6 +46,7 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql://leadpulse_ci:ci-only-temporary-password@localhost:5432/leadpulse_ci
+      SOURCE_CONNECTOR_PRIVATE_ALLOWLIST: localhost
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

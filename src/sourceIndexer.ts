@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { decryptSecret } from './security.ts';
 import { recordBucket } from './discovery/buckets.ts';
 import { resolveSourceDestination } from './sourceDestination.ts';
+import { sourceTlsOptions } from './sourceTlsOptions.ts';
 
 type Engine = 'mysql' | 'postgres';
 type Connector = {
@@ -71,7 +72,7 @@ export async function indexSourceRecordIds(appPool: Pool, cursorInput: unknown, 
     const mysql = await import('mysql2/promise');
     const connection = await mysql.createConnection({
       host: destination.address, port: config.source_db_port, database: config.source_db_name,
-      user: config.source_db_user, password, ssl: config.source_db_ssl ? { rejectUnauthorized: true, ...(destination.servername ? { servername: destination.servername } : {}) } : undefined,
+      user: config.source_db_user, password, ssl: sourceTlsOptions(destination, config.source_db_ssl) || undefined,
       connectTimeout: 5000, multipleStatements: false, supportBigNumbers: true, bigNumberStrings: true,
     });
     try {
@@ -88,7 +89,7 @@ export async function indexSourceRecordIds(appPool: Pool, cursorInput: unknown, 
     const { Client } = await import('pg');
     const client = new Client({
       host: destination.address, port: config.source_db_port, database: config.source_db_name,
-      user: config.source_db_user, password, ssl: config.source_db_ssl ? { rejectUnauthorized: true, ...(destination.servername ? { servername: destination.servername } : {}) } : false,
+      user: config.source_db_user, password, ssl: sourceTlsOptions(destination, config.source_db_ssl),
       connectionTimeoutMillis: 5000, statement_timeout: 10000,
     });
     await client.connect();
