@@ -122,7 +122,17 @@ The CTO selected **audit actual implementation first**. The read-only audit foun
 
 Known draft drift to reconcile against real code: dashboard name `web-dashboard` vs `leadpulse-web`; crawler script `dist/workers/daemon.js` vs `dist/workers/crawleeDaemon.js`; crawler memory cap `2G` vs `1500M`; enrichment cap `512M` vs `768M`; and reply-poller script path differences. The eventual PM2 contract must be recorded in one version-controlled `ecosystem.config.js` and must match built artifacts.
 
-### 9.4 Other mandatory engineering gates
+### 9.4 PostgreSQL schema reconciliation — CTO decision, 2026-12-29
+
+The CTO selected **Option C**: reconcile Technical Specification v2.2 and Engineering Handoff Pack v2.2 field by field into one consolidated schema contract. The working contract is `docs/POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md`.
+
+- The contract records source conflicts, proposed canonical resolutions, operational requirements and unresolved product/operational semantics.
+- Its proposed choices are documentation proposals, not authority to execute migrations. Specific confirmations and Listmonk compatibility remain gates.
+- Preserve both original PDFs as immutable references; do not silently rewrite either baseline.
+- No production database, schema, role, grant, extension, data or migration was changed or authorized by this decision.
+- The single-instance/single-database Option A remains binding.
+
+### 9.5 Other mandatory engineering gates
 
 - The handoff contains earlier multi-node/subdomain examples. The confirmed MVP is single VPS; do not implement multi-node networking or subdomains.
 - Sender-relay examples require transactional/concurrency review before production use. Hold a checked-out database client for the complete transaction, keep quota reservation and suppression check atomic with dispatch authorization, and implement genuine multi-sender selection and secret decryption; do not copy placeholder logic into production.
