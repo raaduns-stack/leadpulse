@@ -61,8 +61,10 @@ The PR #17 follow-on commit adds the Gate 2 discovery workflow services and admi
 
 ### Remaining before Gate 2 acceptance
 
-- The batch-processing service is not yet wired into the production scheduler/worker lifecycle; do not activate it.
-- Dry-run preview currently accepts a supplied sample record; automatic sampling of 5–10 unclaimed source records and full dashboard telemetry remain outstanding.
-- Admin field mapping must be verified against the actual source schema using the connection-test workflow.
-- No live source connection/indexing or Serper production calls are authorized by this PR. CI uses a disposable PostgreSQL service only.
-- Run CI against the final follow-on commit and resolve every failure before considering Gate 2 review. Gate 1 remains ON HOLD and Gate 3 remains deferred.
+- A singleton-lock discovery worker is wired through `npm run worker:discovery`; it polls bounded batches, records heartbeats/counters, and stops safely on SIGTERM/SIGINT. It is dormant unless both `DISCOVERY_WORKER_ENABLED=true` and `SOURCE_CONNECTOR_LIVE_ACCESS_ENABLED=true` are set.
+- The admin dashboard now reports claim states, seed totals, campaign totals, Serper budget/pause state and worker telemetry.
+- Dry-run sampling previews 5–10 unclaimed indexed source records against active rules without Serper calls or source writes. It is available only when dry-run is on and the server-side live-source access flag is enabled.
+- The source connection test now reports whether each saved field mapping exists in the discovered source schema, including missing columns and the required ID mapping.
+- Record processing and lease reaping move records to terminal `failed` after five attempts; lower retry counts are requeued.
+- Live source connection, mapping verification, source indexing and Serper production calls remain unauthorized. All source-connecting routes and the worker are blocked unless `SOURCE_CONNECTOR_LIVE_ACCESS_ENABLED=true`; do not set this flag without separate CTO authorization.
+- CI must pass on the final head. Gate 1 remains ON HOLD and Gate 3 remains deferred.

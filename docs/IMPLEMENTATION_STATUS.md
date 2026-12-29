@@ -46,9 +46,12 @@ PR #11 contains an obsolete Gate 1 acceptance statement. It is void and non-auth
 - [x] Implement admin-configured Serper key, cost-per-request, caps, enable and dry-run controls; search remains fail-closed until a positive cost and caps are configured and dry-run is disabled.
 - [x] Implement manual keyword campaign create/run and bulk URL insertion with exact deep-link plus root-origin seeding and suppression filtering.
 - [x] Add rule preview endpoint for supplied sample records; unit/integration coverage exercises suppression, website-first, query rules/caps and fallback deduplication.
-- [ ] Connect the batch processor to the approved scheduler/worker lifecycle; add unclaimed-record sampling and full dashboard telemetry.
-- [ ] Verify the live source mapping with the admin connection-test workflow and obtain separate CTO authorization before any live source connection/indexing.
-- [ ] CTO authorizes source connection details and any live indexing separately.
+- [x] Connect the batch processor to a singleton-lock worker lifecycle with bounded polling, heartbeat/counters and graceful shutdown; default dormant behind server-side flags.
+- [x] Add 5–10 record automatic dry-run sampling, rule previews, dashboard telemetry and seed/campaign/claim counters; sampling is non-dispatching and source-read-only.
+- [x] Add source schema mapping validation to the admin connection-test workflow; required source ID mapping and missing mapped columns are reported.
+- [x] Add a five-attempt terminal failure cap for record processing and lease expiry.
+- [ ] Verify the live source mapping with the admin connection-test workflow; blocked pending separate CTO authorization.
+- [ ] CTO authorizes source connection details, live indexing and production Serper calls separately.
 
 ## Operational invariants
 

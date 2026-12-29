@@ -4,6 +4,8 @@ import { resolveSourceDestination } from '../sourceDestination.ts';
 import { sourceTlsOptions } from '../sourceTlsOptions.ts';
 import { claimDiscoveryRecords, reapExpiredDiscoveryLeases } from '../sourceIndexer.ts';
 
+const MAX_RECORD_RETRIES = 5;
+
 export type DiscoveryRecord = {
   id: string;
   email?: string | null;
@@ -393,8 +395,9 @@ export async function processClaimedDiscoveryBatch(pool:Pool,workerId:string,lim
     } catch(error) {
       failed++;
       await pool.query(
-        `UPDATE client_record_claims SET status='unclaimed',leased_by=NULL,lease_expires_at=NULL,
-          retry_count=retry_count+1,last_error=$2,updated_at=NOW() WHERE client_record_id=$1 AND status='leased'`,
+        `UPDATE client_record_claims SET status=CASE WHEN retry_count+1 >= ${MAX_RECORD_RETRIES} THEN 'failed' ELSE 'unclaimed' END,
+          leased_by=NULL,lease_expires_at=NULL,retry_count=retry_count+1,last_error=$2,updated_at=NOW()
+         WHERE client_record_id=$1 AND status='leased'`,
         [claim.clientRecordId,error instanceof Error?error.message.slice(0,1000):'Discovery processing failed'],
       );
     }

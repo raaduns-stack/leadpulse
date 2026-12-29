@@ -99,7 +99,8 @@ export default function SourceConnectorForm() {
       }
       update('fieldMapping', suggested);
       setMappingText(JSON.stringify(suggested, null, 2));
-      setMessage(`Connected to ${data.engine}; discovered ${discovered.length} columns. Exact-name field mappings were populated where available.`);
+      const validation = data.mappingValidation as { valid: boolean; idMapped: boolean; missing: Array<{field:string;column:string}> };
+      setMessage(`Connected to ${data.engine}; ${discovered.length} columns found. Mapping ${validation.valid ? 'valid' : 'incomplete'}${validation.missing.length ? `; missing: ${validation.missing.map(item => `${item.field}→${item.column}`).join(', ')}` : ''}.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Connection test failed');
     } finally {
@@ -140,7 +141,7 @@ export default function SourceConnectorForm() {
           <button type="button" disabled={busy} onClick={() => void testConnection()} style={{ padding: '10px 16px' }}>{busy ? 'Working…' : 'Save & test read-only connection'}</button>
         </div>
       </form>
-      {message && <p role="status" style={{ color: message.includes('saved') || message.includes('Connected') ? '#86efac' : '#fca5a5' }}>{message}</p>}
+      {message && <p role="status" style={{ color: message.includes('saved') || message.includes('Connected') && message.includes('valid') ? '#86efac' : '#fca5a5' }}>{message}</p>}
       {columns.length > 0 && <div style={{ marginTop: 12 }}><strong>Discovered columns</strong><p style={{ color: '#9ca3af', overflowWrap: 'anywhere' }}>{columns.join(', ')}</p></div>}
     </section>
   );

@@ -21,6 +21,7 @@ type Connector = {
 export type IndexResult = { imported: number; duplicates: number; nextCursor: string | null; complete: boolean };
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_$]{0,127}$/;
 const MAX_BATCH = 5000;
+const MAX_RECORD_RETRIES = 5;
 
 function quoteIdentifier(value: string, engine: Engine): string {
   if (!IDENTIFIER.test(value)) throw new Error('Source identifier is invalid');
@@ -165,7 +166,8 @@ export async function reapExpiredDiscoveryLeases(appPool: Pool, limit = 500): Pr
         LIMIT $1 FOR UPDATE SKIP LOCKED
      )
      UPDATE client_record_claims AS claims
-        SET status = 'unclaimed', leased_by = NULL, lease_expires_at = NULL,
+        SET status = CASE WHEN retry_count + 1 >= ${MAX_RECORD_RETRIES} THEN 'failed' ELSE 'unclaimed' END,
+            leased_by = NULL, lease_expires_at = NULL,
             retry_count = retry_count + 1, updated_at = NOW()
        FROM expired WHERE claims.client_record_id = expired.client_record_id
      RETURNING claims.client_record_id`,
