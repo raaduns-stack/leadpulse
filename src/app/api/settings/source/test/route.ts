@@ -3,6 +3,7 @@ import { authenticateRequest } from '../../../../../auth';
 import { createDatabasePool } from '../../../../../db';
 import { isSameOriginRequest } from '../../../../../csrf';
 import { decryptSecret } from '../../../../../security';
+import { resolveSourceDestination } from '../../../../../sourceDestination';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,12 +22,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Save a complete source connector configuration before testing' }, { status: 400 });
     }
     const password = decryptSecret(config.source_db_pass_enc);
+    const destination = await resolveSourceDestination(config.source_db_host);
     let columns: string[] = [];
     if (config.source_db_engine === 'mysql') {
       const mysql = await import('mysql2/promise');
       const connection = await mysql.createConnection({
-        host: config.source_db_host, port: config.source_db_port, database: config.source_db_name,
-        user: config.source_db_user, password, ssl: config.source_db_ssl ? { rejectUnauthorized: true } : undefined,
+        host: destination.address, port: config.source_db_port, database: config.source_db_name,
+        user: config.source_db_user, password, ssl: config.source_db_ssl ? { rejectUnauthorized: true, ...(destination.servername ? { servername: destination.servername } : {}) } : undefined,
         connectTimeout: 5000, multipleStatements: false,
       });
       try {
@@ -46,8 +48,8 @@ export async function POST(request: NextRequest) {
     } else if (config.source_db_engine === 'postgres') {
       const { Client } = await import('pg');
       const client = new Client({
-        host: config.source_db_host, port: config.source_db_port, database: config.source_db_name,
-        user: config.source_db_user, password, ssl: config.source_db_ssl ? { rejectUnauthorized: true } : false,
+        host: destination.address, port: config.source_db_port, database: config.source_db_name,
+        user: config.source_db_user, password, ssl: config.source_db_ssl ? { rejectUnauthorized: true, ...(destination.servername ? { servername: destination.servername } : {}) } : false,
         connectionTimeoutMillis: 5000, statement_timeout: 5000,
       });
       await client.connect();
