@@ -30,10 +30,10 @@ test('worker pool enforces the bounded waiting queue', async () => {
 });
 
 test('worker pool replaces a worker after a task timeout', async () => {
-  const pool = new WorkerPool({ workerUrl, size: 1, maxQueueSize: 1, taskTimeoutMs: 25 });
+  const pool = new WorkerPool({ workerUrl, size: 1, maxQueueSize: 1, taskTimeoutMs: 250 });
   try {
-    await assert.rejects(pool.run({ value: 'late', delayMs: 100 }), /timed out/);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await assert.rejects(pool.run({ value: 'late', delayMs: 600 }), /timed out/);
+    await new Promise((resolve) => setTimeout(resolve, 50));
     assert.equal(await pool.run({ value: 'replacement' }), 'replacement');
   } finally {
     await pool.close();
