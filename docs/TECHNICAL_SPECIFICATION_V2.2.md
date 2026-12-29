@@ -2,10 +2,12 @@
 
 **Authority note:** `LEADPULSE_SOURCE_OF_TRUTH.md` supersedes this document on conflicts.
 
+**PostgreSQL reconciliation:** See [`docs/POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md`](POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md) for CTO-confirmed email/seed uniqueness and configurable enrichment pacing. Listmonk must share the single persistent `leadpulse_uk` database; prove compatibility before migrations.
+
 ## Confirmed Routing Contract
 - Primary domain: `https://leadpulse.uk` (landing & `/main` dashboard).
-- Campaign centre: `https://campaigns.leadpulse.uk` (Listmonk on `127.0.0.1:9000` behind Nginx with `auth_request`).
-- Shared cookie domain: `.leadpulse.uk`.
+- Campaign centre: `https://leadpulse.uk/campaigns` (Listmonk on `127.0.0.1:9000`, same-domain path proxy with central authentication).
+- Same-origin session: cookie domain, path and attributes must be verified against the implementation; do not require a parent-domain cookie for a Campaigns subdomain.
 
 ## Pipeline & Enrichment Summary
 - Read-only discovery source: `trustedg_alpha-marketing-saas.clients` with bucketed `FOR UPDATE SKIP LOCKED` leases.
