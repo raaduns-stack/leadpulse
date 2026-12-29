@@ -26,12 +26,12 @@ You are the LeadPulse lead engineering agent. The CTO is the product owner and f
 - No direct production-only code edits. GitHub is source control and release source of truth.
 
 ## Product and URL contract
-- `https://leadpulse.uk/` is the branded landing portal with two primary choices.
+- `https://leadpulse.uk/` is the branded landing portal and primary entry point.
 - `https://leadpulse.uk/main` opens the main discovery/operations/leads/settings dashboard.
-- `https://leadpulse.uk/campaigns` opens the campaign centre.
-- Preserve independent application components under `/opt/leadpulse` and `/opt/campaign-engine`, unified through same-domain Nginx routing. Listmonk must use the one approved PostgreSQL database; no PostgreSQL sidecar/container or separate persistent campaign database is allowed.
+- `https://campaigns.leadpulse.uk/` opens the campaign centre with shared `.leadpulse.uk` cookie scope and Nginx `auth_request`.
+- Preserve independent application components under `/opt/leadpulse` and `/opt/campaign-engine`, unified through Nginx routing across `leadpulse.uk` and `campaigns.leadpulse.uk`. Listmonk must use the one approved PostgreSQL database; no PostgreSQL sidecar/container or separate persistent campaign database is allowed.
 - Keep consistent branding and reciprocal navigation between Main and Campaigns.
-- Prove Listmonk works under `/campaigns` including static assets, API calls, redirects, authentication and session cookies. Do not assume path-prefix support.
+- Prove Listmonk works under `campaigns.leadpulse.uk` including static assets, API calls, redirects, authentication, `auth_request` and session cookies.
 
 ## Architecture and implementation guardrails
 - Follow the stage-gated architecture in the v2.2 specification: source-record discovery; crawl/extraction; scrubbing/verification/enrichment; lead filtering/export/suppression/Listmonk sync; throttled multi-sender dispatch/feedback; crash and duplicate-send recovery.

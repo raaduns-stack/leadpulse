@@ -3,7 +3,7 @@
 **Document status:** Project baseline (superior authority)  
 **Owner / decision authority:** CTO  
 **Engineering owner:** Lead engineer / implementation agent  
-**Production domain:** https://leadpulse.uk  
+**Production domain:** https://leadpulse.uk (campaigns: https://campaigns.leadpulse.uk, shared cookie scope: `.leadpulse.uk`)  
 **Production host:** 169.58.178.201 (Ubuntu 22.04.5 LTS, FASTPANEL)  
 **Last baseline audit:** 2026-12-28  
 **Last source-of-truth reconciliation:** 2026-12-29
@@ -25,22 +25,22 @@ LeadPulse (internal crawler engine codename: **CrawlForge**) is a self-hosted, c
 
 ## 3. Confirmed user experience and URL contract
 
-The public entry point is one unified LeadPulse portal on the parent domain:
+The public entry point uses subdomain routing on the parent domain with a shared `.leadpulse.uk` cookie scope and Nginx `auth_request` perimeter enforcement:
 
-- `https://leadpulse.uk/` — branded landing page with exactly two primary navigation choices.
+- `https://leadpulse.uk/` — branded landing page and primary entry point.
 - `https://leadpulse.uk/main` — LeadPulse main dashboard (discovery, operations, leads, and settings).
-- `https://leadpulse.uk/campaigns` — campaign centre (Listmonk-based campaign UI).
+- `https://campaigns.leadpulse.uk/` — campaign centre (Listmonk-based campaign UI).
 
-Earlier subdomain examples (`leads.yourdomain.com`, `campaigns.yourdomain.com`, `*.yourdomain.com`, `Domain=.yourdomain.com`) in the v2.2 Google Drive specs and notebook snippets are **superseded** by this same-domain path structure.
+Earlier placeholder examples (`leads.yourdomain.com`, `campaigns.yourdomain.com`, `*.yourdomain.com`, `Domain=.yourdomain.com`) and the earlier `/campaigns` subpath draft are **superseded** by this subdomain routing contract.
 
-**Routing constraint:** Listmonk is specified on loopback port `9000` behind Nginx. Before exposing it at `/campaigns`, prove that its base URL, static assets, API requests, redirects, and login/session behavior work under a path prefix. If native subpath support is inadequate, implement and test a safe proxy/base-path solution and report any architectural trade-off to the CTO.
+**Routing constraint:** Listmonk is bound on loopback (`127.0.0.1:9000`) behind Nginx on `campaigns.leadpulse.uk`. Verify session/cookie propagation, static assets, API requests, redirects, and login/RBAC behavior before enabling public traffic.
 
 ## 4. Target architecture
 
 - `/opt/leadpulse` — discovery pipeline, workers, PostgreSQL application integration, and Next.js dashboard.
 - `/opt/campaign-engine` — Listmonk runtime/Compose stack (no database container), campaign custom theme, sender relay, and reply poller.
 - `/opt/leadpulse/searxng` (or the exact specification-approved location) — SearXNG configuration (`settings.yml`) and enrichment sidecar integration.
-- Nginx — sole public web entry point; route the portal and application paths to loopback services.
+- Nginx — sole public web entry point; route `leadpulse.uk` and `campaigns.leadpulse.uk` to loopback services.
 - PM2 — manage Node.js dashboard/workers/relay processes as defined by the implementation and verified process configuration.
 - Docker Compose — manage Listmonk and specified sidecars. Under the CTO-approved Option A topology, Compose must **not** provision a PostgreSQL database container or persistent database volume.
 
@@ -64,7 +64,7 @@ Expected local service ports from the specifications include dashboard `3000`, L
 
 ## 6. Security and privacy baseline
 
-- Central parent-domain authentication; use secure `HttpOnly` cookies and protect all dashboard APIs (unauthenticated API calls return `401`). First-run `/setup` locks once the first admin exists.
+- Central parent-domain authentication; use secure `HttpOnly` cookies scoped to `.leadpulse.uk` and protect all dashboard APIs (unauthenticated API calls return `401`). First-run `/setup` locks once the first admin exists.
 - Encrypt stored source/sender/API credentials using AES-256-GCM (`MASTER_ENCRYPTION_KEY`) with key-version support; mask/redact on read and never log secrets or raw PII.
 - Restrict PM2 controls to explicit process/action allowlists using `execFile` (no shell interpolation).
 - Keep PostgreSQL, SMTP relay, Listmonk, SearXNG, smolagents, and Reacher private/loopback; Nginx HTTPS ingress only (ports 80/443).
@@ -113,7 +113,7 @@ Expected local service ports from the specifications include dashboard `3000`, L
 ### 9.5 Other mandatory engineering gates
 - Single-VPS MVP only (no multi-node/subdomain wiring).
 - Sender-relay transactional & concurrency review before production use.
-- Validate Listmonk `/campaigns` path-prefix compatibility before declaring the portal route complete.
+- Validate `campaigns.leadpulse.uk` session/cookie and `auth_request` compatibility before declaring the portal route complete.
 - CI integration tests may only use an ephemeral runner-scoped PostgreSQL service (`leadpulse_ci`).
 - No database provisioning, migration, container startup, PM2 creation, or production deployment is authorized by documentation updates alone.
 
