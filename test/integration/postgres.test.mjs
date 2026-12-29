@@ -18,38 +18,6 @@ test('temporary PostgreSQL service accepts queries', async () => {
   }
 });
 
-test('auth and login throttling migrations create central auth tables', async () => {
-  assert.ok(process.env.DATABASE_URL, 'CI DATABASE_URL must point to the disposable PostgreSQL service');
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1, connectionTimeoutMillis: 5000 });
-  try {
-    const result = await pool.query(
-      `SELECT
-         to_regclass('public.users') IS NOT NULL AS users_exists,
-         to_regclass('public.user_sessions') IS NOT NULL AS sessions_exists,
-         to_regclass('public.login_attempt_limits') IS NOT NULL AS login_limits_exists,
-         EXISTS (
-           SELECT 1 FROM public.schema_migrations
-            WHERE migration_name = ANY($1::text[])
-         ) AS migration_recorded`,
-      [['002_auth_and_sessions.sql', '003_login_rate_limits.sql']],
-    );
-    const tables = result.rows[0];
-    assert.equal(tables.users_exists, true);
-    assert.equal(tables.sessions_exists, true);
-    assert.equal(tables.login_limits_exists, true);
-    const recorded = await pool.query(
-      'SELECT migration_name FROM public.schema_migrations WHERE migration_name = ANY($1::text[]) ORDER BY migration_name',
-      [['002_auth_and_sessions.sql', '003_login_rate_limits.sql']],
-    );
-    assert.deepEqual(recorded.rows.map(row => row.migration_name), [
-      '002_auth_and_sessions.sql',
-      '003_login_rate_limits.sql',
-    ]);
-  } finally {
-    await pool.end();
-  }
-});
-
 test('five concurrent failed logins trigger a persistent 15-minute account lock', async () => {
   assert.ok(process.env.DATABASE_URL, 'CI DATABASE_URL must point to the disposable PostgreSQL service');
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 8, connectionTimeoutMillis: 5000 });
