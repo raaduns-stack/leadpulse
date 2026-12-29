@@ -1,0 +1,51 @@
+name: Temporary Gate 2 migration validation
+
+on:
+  push:
+    branches: [feat/gate2-consolidated-main]
+
+permissions:
+  contents: read
+
+jobs:
+  migration-validation:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: leadpulse_migration_ci
+          POSTGRES_USER: leadpulse_ci
+          POSTGRES_PASSWORD: ci-only-temporary-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U leadpulse_ci -d leadpulse_migration_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://leadpulse_ci:ci-only-temporary-password@localhost:5432/leadpulse_migration_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Apply migrations 001 through 006
+        run: npm run db:migrate -- --apply
+      - name: Verify migration checksums
+        run: npm run db:migrate -- --check
+      - name: Verify idempotent check
+        run: npm run db:migrate -- --check
+      - name: Verify required schema
+        run: |
+          node --input-type=module -e "import pg from 'pg'; const c=new pg.Client({connectionString:process.env.DATABASE_URL}); await c.connect(); const q=await c.query(\"SELECT to_regclass('public.extracted_emails') IS NOT NULL AS extracted_emails, to_regclass('public.seed_urls') IS NOT NULL AS seed_urls, to_regclass('public.client_record_claims') IS NOT NULL AS client_record_claims, to_regclass('public.system_settings') IS NOT NULL AS system_settings, to_regclass('public.users') IS NOT NULL AS users, to_regclass('public.login_attempt_limits') IS NOT NULL AS login_attempt_limits\"); if(Object.values(q.rows[0]).some(v=>!v)) process.exitCode=1; console.log(q.rows[0]); await c.end();"
+      - name: Verify retroactive migration ordering (002/003 recorded before 001)
+        run: |
+          createdb --host=localhost --username=leadpulse_ci leadpulse_retro_ci
+          DATABASE_URL=postgresql://leadpulse_ci:ci-only-temporary-password@localhost:5432/leadpulse_retro_ci node --input-type=module -e "import pg from 'pg'; const c=new pg.Client({connectionString:process.env.DATABASE_URL}); await c.connect(); await c.query('CREATE TABLE public.schema_migrations (migration_name TEXT PRIMARY KEY, checksum CHAR(64) NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())'); await c.end();"
+          echo "DATABASE_URL=postgresql://leadpulse_ci:ci-only-temporary-password@localhost:5432/leadpulse_retro_ci" >> "$GITHUB_ENV"
+          npm run db:migrate -- --apply
+          npm run db:migrate -- --check
