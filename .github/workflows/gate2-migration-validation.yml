@@ -45,7 +45,7 @@ jobs:
       - name: Verify retroactive migration ordering (002/003 recorded before 001)
         run: |
           createdb --host=localhost --username=leadpulse_ci leadpulse_retro_ci
-          DATABASE_URL=postgresql://leadpulse_ci:ci-only-temporary-password@localhost:5432/leadpulse_retro_ci node --input-type=module -e "import pg from 'pg'; const c=new pg.Client({connectionString:process.env.DATABASE_URL}); await c.connect(); await c.query('CREATE TABLE public.schema_migrations (migration_name TEXT PRIMARY KEY, checksum CHAR(64) NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())'); await c.end();"
+          DATABASE_URL=postgresql://leadpulse_ci:ci-only-temporary-password@localhost:5432/leadpulse_retro_ci node --input-type=module -e "import pg from 'pg'; const c=new pg.Client({connectionString:process.env.DATABASE_URL}); await c.connect(); await c.query('CREATE TABLE public.schema_migrations (migration_name TEXT PRIMARY KEY, checksum CHAR(64) NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())'); for (const name of ['002_auth_and_sessions.sql','003_login_rate_limits.sql']) { const sql=await (await import('node:fs/promises')).readFile('migrations/'+name,'utf8'); await c.query(sql); const checksum=(await import('node:crypto')).createHash('sha256').update(sql).digest('hex'); await c.query('INSERT INTO public.schema_migrations (migration_name,checksum) VALUES ($1,$2)',[name,checksum]); } await c.end();"
           echo "DATABASE_URL=postgresql://leadpulse_ci:ci-only-temporary-password@localhost:5432/leadpulse_retro_ci" >> "$GITHUB_ENV"
           npm run db:migrate -- --apply
           npm run db:migrate -- --check
