@@ -29,7 +29,7 @@ test('Gate 2 discovery enforces suppression-first, website-first, query caps and
   };
   try {
     await migrate(pool);
-    await pool.query('INSERT INTO client_record_claims(client_record_id,random_bucket) VALUES ($1,1),($2,2)',ids.map(String));
+    await pool.query('INSERT INTO client_record_claims(client_record_id,random_bucket) VALUES ($1,1),($2,2)',ids.slice(0,2).map(String));
     await pool.query("INSERT INTO suppression_list(email,reason) VALUES ('blocked@blocked.example','test')");
     await pool.query(
       `UPDATE system_settings SET discovery_enabled=TRUE,discovery_dry_run=FALSE,
