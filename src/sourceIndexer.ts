@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { decryptSecret } from './security.ts';
 import { recordBucket } from './discovery/buckets.ts';
+import { resolveSourceDestination } from './sourceDestination.ts';
 
 type Engine = 'mysql' | 'postgres';
 type Connector = {
@@ -59,6 +60,7 @@ export async function indexSourceRecordIds(appPool: Pool, cursorInput: unknown, 
   if (!config.source_db_host || !config.source_db_name || !config.source_db_user || !config.source_db_pass_enc) throw new Error('Configure and test the source connector before indexing');
   const { id: idName } = parseMapping(config.source_field_mapping);
   const password = decryptSecret(config.source_db_pass_enc);
+  const destination = await resolveSourceDestination(config.source_db_host);
   const table = config.source_db_engine === 'mysql'
     ? quoteIdentifier(config.source_db_table, 'mysql')
     : [config.source_db_schema, config.source_db_table].filter(Boolean).map(value => quoteIdentifier(value!, 'postgres')).join('.');
@@ -68,8 +70,8 @@ export async function indexSourceRecordIds(appPool: Pool, cursorInput: unknown, 
   if (config.source_db_engine === 'mysql') {
     const mysql = await import('mysql2/promise');
     const connection = await mysql.createConnection({
-      host: config.source_db_host, port: config.source_db_port, database: config.source_db_name,
-      user: config.source_db_user, password, ssl: config.source_db_ssl ? { rejectUnauthorized: true } : undefined,
+      host: destination.address, port: config.source_db_port, database: config.source_db_name,
+      user: config.source_db_user, password, ssl: config.source_db_ssl ? { rejectUnauthorized: true, ...(destination.servername ? { servername: destination.servername } : {}) } : undefined,
       connectTimeout: 5000, multipleStatements: false, supportBigNumbers: true, bigNumberStrings: true,
     });
     try {
@@ -85,8 +87,8 @@ export async function indexSourceRecordIds(appPool: Pool, cursorInput: unknown, 
   } else {
     const { Client } = await import('pg');
     const client = new Client({
-      host: config.source_db_host, port: config.source_db_port, database: config.source_db_name,
-      user: config.source_db_user, password, ssl: config.source_db_ssl ? { rejectUnauthorized: true } : false,
+      host: destination.address, port: config.source_db_port, database: config.source_db_name,
+      user: config.source_db_user, password, ssl: config.source_db_ssl ? { rejectUnauthorized: true, ...(destination.servername ? { servername: destination.servername } : {}) } : false,
       connectionTimeoutMillis: 5000, statement_timeout: 10000,
     });
     await client.connect();
