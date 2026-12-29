@@ -39,6 +39,6 @@ test('session JWT rejects invalid claim types, roles and identifiers', () => {
 
 test('session cookies use the canonical parent-domain scope', () => {
   const token = security.signSession('42', 'd2719a7d-2b88-4a5f-9e6c-9b71a9e5cc3d', 'admin');
-  assert.match(security.sessionCookie(token), /; Domain=\\.leadpulse\\.uk$/);
-  assert.match(security.clearSessionCookie(), /; Domain=\\.leadpulse\\.uk$/);
+  assert.match(security.sessionCookie(token), /; Domain=\.leadpulse\.uk$/);
+  assert.match(security.clearSessionCookie(), /; Domain=\.leadpulse\.uk$/);
 });
