@@ -12,7 +12,7 @@ Technical Specification v2.2 section 6.3 defines the unified authentication requ
 - On first run, `/setup` guides initial admin creation and permanently locks once the first admin exists.
 - Ongoing admin user management belongs under `/settings/users`.
 
-The production-domain target is `leadspulse.uk`; the application production cookie scope is configured for that domain. The cookie domain must be kept aligned with any future first-party subdomains used by Discovery and Campaigns.
+The production-domain target is `leadpulse.uk`; the application production cookie scope is configured for that domain. The cookie domain must be kept aligned with any future first-party subdomains used by Discovery and Campaigns.
 
 The approved CTO database decision also requires one persistent application PostgreSQL database. The older separate Listmonk database example in the handoff is superseded by that decision; do not create a second database.
 
@@ -42,7 +42,7 @@ If the documented requirements cannot be met by the pinned Listmonk release, sto
 ## Current implementation status (2026-12-28)
 
 - LeadPulse central users and DB-backed sessions: implemented on PR #3; CI passed, review pending.
-- Parent-domain cookie: implemented on PR #3; application cookie scope updated for `leadspulse.uk` on this branch; proxy integration verification pending.
+- Parent-domain cookie: implemented on PR #3; application cookie scope updated for `leadpulse.uk` on this branch; proxy integration verification pending.
 - PostgreSQL account lockout: implemented and integration-tested on ephemeral PostgreSQL 17.
 - Nginx `auth_request`: not implemented.
 - Unified Campaigns authentication: not verified against the pinned Listmonk release.
