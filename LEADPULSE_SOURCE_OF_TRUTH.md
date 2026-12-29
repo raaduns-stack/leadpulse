@@ -18,6 +18,8 @@ This file records confirmed project decisions and the governing engineering spec
 
 Where documents conflict, do not silently choose an interpretation: preserve the confirmed operational baseline and raise the unresolved decision to the CTO. Never invent requirements, credentials, integrations, schemas, or completed implementation.
 
+**Main-branch authority rule (CTO directive):** The authoritative, operative engineering instructions and project decisions are the versions committed to GitHub `main`. A feature branch, pull request, local checkout, chat summary, or unmerged document is proposed work only and must not supersede `main`. Before every task, read this file, `AGENT_INSTRUCTIONS.md`, `docs/TECHNICAL_SPECIFICATION_V2.2.md`, and `docs/ENGINEERING_HANDOFF_V2.2.md` from the current `main` branch. Update the relevant source-of-truth documentation in the same approved change as any material implementation or decision change. If `main` does not contain a required decision, stop and obtain CTO direction rather than treating an unmerged branch as authority.
+
 ## 2. Product objective
 
 LeadPulse is a self-hosted B2B lead discovery, crawling, extraction, scrubbing, verification, enrichment, lead management and campaign platform. The MVP is a single-VPS deployment with independently maintained discovery/dashboard and campaign-engine components.
