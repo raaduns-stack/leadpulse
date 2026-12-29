@@ -1,6 +1,6 @@
 # Gate 5 — Filtering, Export, Suppression & Listmonk Push
 
-**Status:** IN PROGRESS — parallel engineering track  
+**Status:** PARTIALLY VERIFIED — independent CSV slice complete; integration work blocked by Gate 2/3 and Listmonk contracts  
 **Branch:** `feat/gate5-leads-export-suppression`  
 **Base:** `main`  
 **Production impact:** None. No production database, migration, service, or deployment operation is authorized by this work.
@@ -44,10 +44,10 @@ Apply the latest CTO decisions and `LEADPULSE_SOURCE_OF_TRUTH.md` first, then `A
 ## Acceptance evidence
 - [ ] Status and keyword filters are parameterized and bounded.
 - [ ] Suppressed email and domain records are excluded from lists and CSV exports, regardless of requested status.
-- [ ] CSV is RFC 4180-compatible and formula-injection safe.
+- [x] CSV is RFC 4180-compatible and formula-injection safe (PR #33; CI run #131, commit `375c9455b6729c90ebd28c139dc4ef7ff32e20dc`).
 - [ ] Suppression is transactional, idempotent, auditable, and blocks future sync.
 - [ ] Listmonk push is retry-safe and cannot re-subscribe a suppressed recipient.
-- [ ] Unit, integration, typecheck, build, and security checks pass.
+- [x] Unit tests, typecheck, build, PostgreSQL integration and migration-integrity CI jobs passed (run #131; security-specific Gate 5 integration checks remain pending).
 - [ ] CI integration uses only an ephemeral runner-scoped PostgreSQL service.
 - [ ] No production DB changes, live data exports, Listmonk pushes, or deployment during feature development.
 
@@ -57,4 +57,6 @@ Apply the latest CTO decisions and `LEADPULSE_SOURCE_OF_TRUTH.md` first, then `A
 3. Listmonk runtime/API configuration and exact list/segment mapping must be verified before implementing the live push adapter.
 4. Migration sequence and schema ownership must be reconciled across Gate 2 and Gate 3 before adding a Gate 5 migration. Never allocate a migration number by assumption.
 
-**Current delivery boundary:** independent CSV implementation and contract tests only; integration-dependent APIs, migrations, and Listmonk calls remain gated on the blockers above.
+**Verified increment (2026-12-29):** `src/services/gate5Csv.ts` and `test/unit/gate5-csv.test.mjs` implement RFC 4180 quoting, deterministic columns, CRLF records, null handling, Unicode, and formula-prefix neutralization. GitHub Actions CI run #131 (`52563220542`) passed all three jobs on commit `375c9455b6729c90ebd28c139dc4ef7ff32e20dc`.
+
+**Current delivery boundary:** independent CSV slice implemented and CI-verified. Leads Explorer, suppression persistence/migrations, and Listmonk sync remain blocked pending the contracts and evidence listed above. No production DB reads/writes, migrations, live exports, Listmonk calls, or deployment have occurred.
