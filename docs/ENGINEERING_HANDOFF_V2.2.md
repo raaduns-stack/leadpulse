@@ -204,7 +204,7 @@ The CTO selected Option C on 2026-12-29: reconcile the Technical Specification v
 | 2026-12-28 | Same-domain paths `/`, `/main`, `/campaigns` | Portal/proxy configuration | Verify path-prefix behavior and sessions |
 | 2026-12-28 | No persistent staging/development database | Environment and testing | CI may use only disposable runner-scoped PostgreSQL, never production data |
 
-## 10. Requirement update template
+## 11. Requirement update template
 
 ```text
 Service / requirement:
