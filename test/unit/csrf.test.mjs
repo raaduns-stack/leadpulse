@@ -2,18 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isSameOriginRequest } from '../../src/csrf.ts';
 
-const url = 'https://leadspulse.uk/api/auth/logout';
+const url = 'https://leadpulse.uk/api/auth/logout';
 
 test('accepts matching Origin', () => {
-  assert.equal(isSameOriginRequest({ url, headers: new Headers({ origin: 'https://leadspulse.uk' }) }), true);
+  assert.equal(isSameOriginRequest({ url, headers: new Headers({ origin: 'https://leadpulse.uk' }) }), true);
 });
 
 test('accepts matching Referer when Origin is absent', () => {
-  assert.equal(isSameOriginRequest({ url, headers: new Headers({ referer: 'https://leadspulse.uk/main' }) }), true);
+  assert.equal(isSameOriginRequest({ url, headers: new Headers({ referer: 'https://leadpulse.uk/main' }) }), true);
 });
 
 test('rejects cross-origin Origin even when Referer is same-origin', () => {
-  assert.equal(isSameOriginRequest({ url, headers: new Headers({ origin: 'https://attacker.example', referer: 'https://leadspulse.uk/main' }) }), false);
+  assert.equal(isSameOriginRequest({ url, headers: new Headers({ origin: 'https://attacker.example', referer: 'https://leadpulse.uk/main' }) }), false);
 });
 
 test('rejects missing and malformed origin metadata', () => {
@@ -22,6 +22,6 @@ test('rejects missing and malformed origin metadata', () => {
 });
 
 test('rejects lookalike hostnames and non-HTTPS origins', () => {
-  assert.equal(isSameOriginRequest({ url, headers: new Headers({ origin: 'https://leadspulse.uk.attacker.example' }) }), false);
-  assert.equal(isSameOriginRequest({ url, headers: new Headers({ origin: 'http://leadspulse.uk' }) }), false);
+  assert.equal(isSameOriginRequest({ url, headers: new Headers({ origin: 'https://leadpulse.uk.attacker.example' }) }), false);
+  assert.equal(isSameOriginRequest({ url, headers: new Headers({ origin: 'http://leadpulse.uk' }) }), false);
 });
