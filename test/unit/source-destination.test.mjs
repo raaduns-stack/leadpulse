@@ -43,3 +43,24 @@ test('real TLS handshake rejects a trusted certificate with mismatched hostname/
     }),/hostname|altname|certificate/i);
   } finally { await new Promise(resolve=>server.close(resolve)); }
 });
+
+
+test('connection-test and indexer share destination rejection and TLS failure policy', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { resolve } = await import('node:path');
+  const root = process.cwd();
+  const connectionTest = await readFile(resolve(root, 'src/app/api/settings/source/test/route.ts'), 'utf8');
+  const indexer = await readFile(resolve(root, 'src/sourceIndexer.ts'), 'utf8');
+  for (const source of [connectionTest, indexer]) {
+    assert.match(source, /import \{ resolveSourceDestination \} from/);
+    assert.match(source, /import \{ sourceTlsOptions \} from/);
+    assert.match(source, /await resolveSourceDestination\(config\.source_db_host\)/);
+    assert.match(source, /sourceTlsOptions\(destination, config\.source_db_ssl\)/);
+  }
+  const failingResolver = async () => { throw new Error('Private source destination is not allowlisted'); };
+  await assert.rejects(resolveSourceDestination('blocked.example', failingResolver), /not allowlisted/);
+  await assert.rejects(resolveSourceDestination('blocked.example', failingResolver), /not allowlisted/);
+  assert.deepEqual(sourceTlsOptions({ address: '8.8.8.8', family: 4, servername: 'db.example' }, true), {
+    rejectUnauthorized: true, servername: 'db.example',
+  });
+});
