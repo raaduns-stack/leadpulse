@@ -173,7 +173,7 @@ Expected service ports in the source specification include dashboard 3000, Listm
 
 ## 4. Database schemas
 
-The technical specification defines LeadPulse-owned schemas/tables for discovery, queues, leads, suppression, configuration, users, campaign integration and operational state. Detailed DDL and environment contracts are in the original v2.2 PDF and the companion [Engineering Handoff Pack](ENGINEERING_HANDOFF_V2.2.md).
+The technical specification defines LeadPulse-owned schemas/tables for discovery, queues, leads, suppression, configuration, users, campaign integration and operational state. Detailed source DDL remains in the immutable v2.2 PDF references. The reconciled proposal is [PostgreSQL Consolidated Schema Contract](POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md); it records field-level conflicts and proposed canonical resolutions without authorizing executable migrations. The companion [Engineering Handoff Pack](ENGINEERING_HANDOFF_V2.2.md) remains the implementation handoff.
 
 ### 4.1 Local Node tables
 
@@ -181,8 +181,9 @@ The source specification describes local Node/LeadPulse tables, including queue 
 
 **Database topology override:** CTO selected exactly one PostgreSQL instance and one persistent application database. No separate Listmonk database/container/volume, remote campaign database, staging database or development database. Component schemas are permissible only after Listmonk compatibility and least-privilege grants are proven. See `LEADPULSE_SOURCE_OF_TRUTH.md`.
 
-**Status:** BLOCKED — compatibility and permission design  
-**Migration IDs / PR:** —
+**Status:** BLOCKED — consolidated contract review and Listmonk compatibility/permission design  
+**Contract:** [POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md](POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md)  
+**Migration IDs / PR:** None; documentation-only reconciliation.
 
 ## 5. Repository structure
 

@@ -51,7 +51,7 @@ The handoff DDL includes, among others:
 - `seed_urls` — discovered URL, domain, source record, campaign, hop depth, queue state and retry metadata.
 - Additional lead, user, suppression and campaign-related objects described in the original DDL.
 
-**Important:** use exact column types, constraints, indexes, defaults and foreign keys from the original handoff PDF when authoring migrations. This Markdown summary is not a replacement for exact DDL.
+**Important:** the handoff DDL is one historical input, not an independently executable schema authority. Reconcile every conflicting type, constraint, default, index and foreign key against [POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md](POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md) and the immutable PDFs. No migration may be authored/executed until the proposed canonical choices and Listmonk compatibility gate are approved.
 
 ### 1.2 Database topology — CTO override
 
@@ -66,8 +66,9 @@ CTO selected Option A on 2026-12-28:
 - Schema/role/grant/migration ownership remains unfrozen until Listmonk compatibility and least-privilege design are proven.
 - If Listmonk cannot isolate its objects in the single approved database, stop and return to the CTO; do not bypass Option A.
 
-**Status:** BLOCKED — compatibility and permission design  
-**Migration IDs / PR:** —
+**Status:** BLOCKED — consolidated contract review and Listmonk compatibility/permission design  
+**Contract:** [POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md](POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md)  
+**Migration IDs / PR:** None; documentation-only reconciliation.
 
 ## 2. Runtime configuration and PM2
 
@@ -190,7 +191,11 @@ Do not start services, apply migrations, provision infrastructure or deploy as p
 **Status:** NOT STARTED / UNVERIFIED  
 **Evidence:** —
 
-## 9. CTO decision and deviation log
+## 9. PostgreSQL schema reconciliation
+
+The CTO selected Option C on 2026-12-29: reconcile the Technical Specification v2.2 and Engineering Handoff Pack v2.2 field by field into one consolidated schema contract. See [POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md](POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md). This is a documentation proposal only. It does not authorize migrations, database changes, Listmonk provisioning or production access. Proposed choices requiring explicit confirmation are listed in the contract.
+
+## 10. CTO decision and deviation log
 
 | Date | Decision | Handoff area affected | Required engineering action |
 |---|---|---|---|
@@ -199,7 +204,7 @@ Do not start services, apply migrations, provision infrastructure or deploy as p
 | 2026-12-28 | Same-domain paths `/`, `/main`, `/campaigns` | Portal/proxy configuration | Verify path-prefix behavior and sessions |
 | 2026-12-28 | No persistent staging/development database | Environment and testing | CI may use only disposable runner-scoped PostgreSQL, never production data |
 
-## 10. Requirement update template
+## 11. Requirement update template
 
 ```text
 Service / requirement:

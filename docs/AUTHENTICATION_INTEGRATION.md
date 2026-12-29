@@ -47,6 +47,6 @@ If the documented requirements cannot be met by the pinned Listmonk release, sto
 - Nginx `auth_request`: not implemented.
 - Unified Campaigns authentication: not verified against the pinned Listmonk release.
 - `/campaigns` path proxy: not verified.
-- Single-database Listmonk compatibility: not verified.
+- Single-database Listmonk compatibility: not verified. The schema conflict reconciliation is tracked in [POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md](POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md); no component schema, role, grant or migration ownership is approved until the pinned Listmonk release passes the single-database compatibility gate.
 
 No production migration, Nginx change, Listmonk configuration change or deployment is authorized by this branch.
