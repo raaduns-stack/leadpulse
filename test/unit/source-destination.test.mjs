@@ -6,6 +6,9 @@ test('blocks private and loopback IP literals by default', async () => {
   await assert.rejects(resolveSourceDestination('127.0.0.1'), /not allowlisted/);
   await assert.rejects(resolveSourceDestination('10.20.30.40'), /not allowlisted/);
   await assert.rejects(resolveSourceDestination('::1'), /not allowlisted/);
+  await assert.rejects(resolveSourceDestination('169.254.169.254'), /not allowlisted/);
+  await assert.rejects(resolveSourceDestination('fe80::1'), /not allowlisted/);
+  await assert.rejects(resolveSourceDestination('::ffff:127.0.0.1'), /not allowlisted/);
 });
 
 test('allows public IP literals without an allowlist entry', async () => {
