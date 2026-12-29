@@ -24,7 +24,7 @@ test('Gate 2 discovery enforces suppression-first, website-first, query caps and
   const mockSearch=async(query,options,key)=>{
     calls++;
     assert.equal(key,'ci-serper-key');
-    return {organic:[{link:'https://found.example/team.pdf?ref=ci'}]};
+    return {organic:[{link:`https://found${calls}.example/team.pdf?ref=ci`}]};
   };
   try {
     await migrate(pool);
@@ -61,8 +61,8 @@ test('Gate 2 discovery enforces suppression-first, website-first, query caps and
     assert.equal(calls,1);
     assert.ok(processed.droppedTokens.includes('city')===false);
     const searchUrls=await pool.query("SELECT url FROM seed_urls WHERE source_client_id=$1 ORDER BY url",[third.toString()]);
-    assert.ok(searchUrls.rows.some(r=>r.url==='https://found.example/team.pdf?ref=ci'));
-    assert.ok(searchUrls.rows.some(r=>r.url==='https://found.example/'));
+    assert.ok(searchUrls.rows.some(r=>r.url==='https://found1.example/team.pdf?ref=ci'));
+    assert.ok(searchUrls.rows.some(r=>r.url==='https://found1.example/'));
 
     await pool.query("INSERT INTO suppression_list(domain,reason) VALUES ('blocked-bulk.example','test')");
     const bulk=await addBulkSeeds(pool,[

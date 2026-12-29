@@ -84,7 +84,7 @@ export async function isSuppressed(pool: Pool, email?: string | null, domain?: s
   const result = await pool.query(
     `SELECT 1 FROM suppression_list
       WHERE ($1::text IS NOT NULL AND lower(email) = $1)
-         OR ($2::text IS NOT NULL AND lower(regexp_replace(domain, '^www\\.', '')) = $2)
+         OR ($2::text IS NOT NULL AND lower(regexp_replace(domain, '^www[.]', '')) = $2)
       LIMIT 1`,
     [normalizedEmail, normalizedDomain],
   );
@@ -281,8 +281,8 @@ export async function createKeywordCampaign(pool: Pool, input: { keyword: string
 export async function runKeywordCampaign(pool: Pool, campaignId: number, search: SearchFn = serperSearch): Promise<{ queries: number; inserted: number }> {
   const campaign = await pool.query('SELECT id, keyword, country_code, is_active FROM keyword_campaigns WHERE id=$1', [campaignId]);
   if (campaign.rowCount !== 1 || !campaign.rows[0].is_active) throw new Error('Active keyword campaign not found');
-  const config = await pool.query('SELECT serper_enabled, discovery_dry_run FROM system_settings WHERE id=1');
-  if (!config.rows[0]?.serper_enabled || config.rows[0]?.discovery_dry_run) throw new Error('Serper execution is disabled or discovery is in dry-run mode');
+  const config = await pool.query('SELECT discovery_enabled, serper_enabled, discovery_dry_run FROM system_settings WHERE id=1');
+  if (!config.rows[0]?.discovery_enabled || !config.rows[0]?.serper_enabled || config.rows[0]?.discovery_dry_run) throw new Error('Serper execution is disabled or discovery is in dry-run mode');
   const result = await runRuleSearch(pool, campaign.rows[0].keyword, { gl: campaign.rows[0].country_code }, search);
   let inserted = 0;
   for (const item of result.organic ?? []) {
