@@ -7,7 +7,7 @@
 ## Confirmed Routing Contract
 - Primary domain: `https://leadpulse.uk` (landing & `/main` dashboard).
 - Campaign centre: `https://leadpulse.uk/campaigns` (Listmonk on `127.0.0.1:9000`, same-domain path proxy with central authentication).
-- Shared cookie domain: `.leadpulse.uk`.
+- Same-origin session: cookie domain, path and attributes must be verified against the implementation; do not require a parent-domain cookie for a Campaigns subdomain.
 
 ## Pipeline & Enrichment Summary
 - Read-only discovery source: `trustedg_alpha-marketing-saas.clients` with bucketed `FOR UPDATE SKIP LOCKED` leases.
