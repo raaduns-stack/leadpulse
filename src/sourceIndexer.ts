@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { decryptSecret } from './security.ts';
 import { recordBucket } from './discovery/buckets.ts';
+import { resolvePublicDatabaseHost } from './sourceNetwork.ts';
 
 type Engine = 'mysql' | 'postgres';
 type Connector = {
@@ -65,11 +66,13 @@ export async function indexSourceRecordIds(appPool: Pool, cursorInput: unknown, 
   const idColumn = quoteIdentifier(idName, config.source_db_engine);
   let ids: string[] = [];
 
+  const pinnedHost = await resolvePublicDatabaseHost(config.source_db_host);
+
   if (config.source_db_engine === 'mysql') {
     const mysql = await import('mysql2/promise');
     const connection = await mysql.createConnection({
-      host: config.source_db_host, port: config.source_db_port, database: config.source_db_name,
-      user: config.source_db_user, password, ssl: config.source_db_ssl ? { rejectUnauthorized: true } : undefined,
+      host: pinnedHost.address, port: config.source_db_port, database: config.source_db_name,
+      user: config.source_db_user, password, ssl: config.source_db_ssl ? { rejectUnauthorized: true, ...(pinnedHost.servername ? { servername: pinnedHost.servername } : {}) } : undefined,
       connectTimeout: 5000, multipleStatements: false, supportBigNumbers: true, bigNumberStrings: true,
     });
     try {
@@ -86,7 +89,7 @@ export async function indexSourceRecordIds(appPool: Pool, cursorInput: unknown, 
     const { Client } = await import('pg');
     const client = new Client({
       host: config.source_db_host, port: config.source_db_port, database: config.source_db_name,
-      user: config.source_db_user, password, ssl: config.source_db_ssl ? { rejectUnauthorized: true } : false,
+      user: config.source_db_user, password, ssl: config.source_db_ssl ? { rejectUnauthorized: true, ...(pinnedHost.servername ? { servername: pinnedHost.servername } : {}) } : false,
       connectionTimeoutMillis: 5000, statement_timeout: 10000,
     });
     await client.connect();
