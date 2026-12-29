@@ -1,0 +1,53 @@
+name: Production schema migration validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feat/production-schema-migrations]
+
+permissions:
+  contents: read
+
+jobs:
+  migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: leadpulse_migration_ci
+          POSTGRES_USER: leadpulse_ci
+          POSTGRES_PASSWORD: ci-only-temporary-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U leadpulse_ci -d leadpulse_migration_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://leadpulse_ci:ci-only-temporary-password@localhost:5432/leadpulse_migration_ci
+      PGPASSWORD: ci-only-temporary-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Apply all migrations on empty PostgreSQL 17
+        run: npm run db:migrate -- --apply
+      - name: Verify migration checksums and idempotency
+        run: |
+          npm run db:migrate -- --check
+          npm run db:migrate -- --check
+      - name: Verify required schema
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.extracted_emails'), to_regclass('public.seed_urls'), to_regclass('public.client_record_claims'), to_regclass('public.system_settings'), to_regclass('public.users'), to_regclass('public.login_attempt_limits');"
+      - name: Verify retroactive 001 before existing 002 and 003
+        run: |
+          createdb -h localhost -U leadpulse_ci leadpulse_retro_ci
+          DATABASE_URL=postgresql://leadpulse_ci:ci-only-temporary-password@localhost:5432/leadpulse_retro_ci node --input-type=module -e "import pg from 'pg'; import fs from 'node:fs/promises'; import {createHash} from 'node:crypto'; const c=new pg.Client({connectionString:process.env.DATABASE_URL}); await c.connect(); await c.query('CREATE TABLE public.schema_migrations (migration_name TEXT PRIMARY KEY, checksum CHAR(64) NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())'); for (const name of ['002_auth_and_sessions.sql','003_login_rate_limits.sql']) { const sql=await fs.readFile('migrations/'+name,'utf8'); await c.query(sql); await c.query('INSERT INTO public.schema_migrations (migration_name,checksum) VALUES ($1,$2)',[name,createHash('sha256').update(sql).digest('hex')]); } await c.end();"
+          DATABASE_URL=postgresql://leadpulse_ci:ci-only-temporary-password@localhost:5432/leadpulse_retro_ci npm run db:migrate -- --apply
+          DATABASE_URL=postgresql://leadpulse_ci:ci-only-temporary-password@localhost:5432/leadpulse_retro_ci npm run db:migrate -- --check
