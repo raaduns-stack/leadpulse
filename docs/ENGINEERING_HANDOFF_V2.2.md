@@ -191,7 +191,11 @@ Do not start services, apply migrations, provision infrastructure or deploy as p
 **Status:** NOT STARTED / UNVERIFIED  
 **Evidence:** —
 
-## 9. CTO decision and deviation log
+## 9. PostgreSQL schema reconciliation
+
+The CTO selected Option C on 2026-12-29: reconcile the Technical Specification v2.2 and Engineering Handoff Pack v2.2 field by field into one consolidated schema contract. See [POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md](POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md). This is a documentation proposal only. It does not authorize migrations, database changes, Listmonk provisioning or production access. Proposed choices requiring explicit confirmation are listed in the contract.
+
+## 10. CTO decision and deviation log
 
 | Date | Decision | Handoff area affected | Required engineering action |
 |---|---|---|---|
