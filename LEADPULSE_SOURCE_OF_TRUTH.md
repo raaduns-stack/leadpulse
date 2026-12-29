@@ -42,7 +42,7 @@ Subdomain routing for Campaigns is not the approved MVP contract. Validate path-
 - `/opt/leadpulse/searxng` (or the exact specification-approved location) — SearXNG configuration (`settings.yml`) and enrichment sidecar integration.
 - Nginx — sole public web entry point; route `leadpulse.uk/`, `/main` and `/campaigns` to loopback services, enforcing central authentication for protected paths.
 - PM2 — manage Node.js dashboard/workers/relay processes as defined by the implementation and verified process configuration.
-- Docker Compose — manage Listmonk and specified sidecars. Under the CTO-approved database topology (two logical databases on the single PostgreSQL 17 instance, no sidecar container), Compose must **not** provision a separate PostgreSQL database container or persistent database volume.
+- Docker Compose — manage Listmonk and specified sidecars. Under the CTO-approved database topology (one persistent application database on the single PostgreSQL 17 instance, no sidecar container), Compose must **not** provision a separate PostgreSQL database container or persistent database volume.
 
 Expected local service ports from the specifications include dashboard `3000`, Listmonk `9000`, SearXNG `8080`, smolagents `8090`, Reacher `8085`, and sender relay `2525`. Bind service ports to loopback or private Docker networking.
 
