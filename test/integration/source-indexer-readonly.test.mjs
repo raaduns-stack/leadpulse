@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import pg from 'pg';
 import { encryptSecret } from '../../src/security.ts';
 import { indexSourceRecordIds } from '../../src/sourceIndexer.ts';
+import { fetchSourceRecordById } from '../../src/discovery/engine.ts';
 
 const { Pool, Client } = pg;
 
@@ -63,6 +64,9 @@ test('source ID indexer uses a read-only source role and bounded resumable keyse
         WHERE id = 1`,
       [url.hostname, Number(url.port || 5432), database, schema, role, encryptSecret(password)],
     );
+
+    const mapped = await fetchSourceRecordById(pool, ids[0]);
+    assert.equal(mapped?.id, ids[0]);
 
     const first = await indexSourceRecordIds(pool, null, 2);
     assert.equal(first.imported, 2);

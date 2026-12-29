@@ -8,7 +8,7 @@ import { claimDiscoveryRecords, reapExpiredDiscoveryLeases } from '../../src/sou
 
 const { Pool } = pg;
 async function applyGate2Migration(pool) {
-  for (const file of ['004_admin_settings_llm.sql', '005_source_connector_dual_engine.sql', '006_gate2_record_discovery.sql']) {
+  for (const file of ['004_admin_settings_llm.sql', '005_source_connector_dual_engine.sql', '006_gate2_record_discovery.sql', '007_gate2_discovery_workflows.sql']) {
     await pool.query(await readFile(resolve(process.cwd(), 'migrations', file), 'utf8'));
   }
 }
