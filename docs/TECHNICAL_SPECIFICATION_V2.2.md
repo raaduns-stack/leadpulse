@@ -181,8 +181,9 @@ The source specification describes local Node/LeadPulse tables, including queue 
 
 **Database topology override:** CTO selected exactly one PostgreSQL instance and one persistent application database. No separate Listmonk database/container/volume, remote campaign database, staging database or development database. Component schemas are permissible only after Listmonk compatibility and least-privilege grants are proven. See `LEADPULSE_SOURCE_OF_TRUTH.md`.
 
-**Status:** BLOCKED — compatibility and permission design  
-**Migration IDs / PR:** —
+**Status:** BLOCKED — consolidated contract review and Listmonk compatibility/permission design  
+**Contract:** [POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md](POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md)  
+**Migration IDs / PR:** None; documentation-only reconciliation.
 
 ## 5. Repository structure
 
