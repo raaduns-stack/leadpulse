@@ -26,8 +26,8 @@ Updated with each implementation PR. Statuses require evidence; code presence al
 - [ ] All protected API routes enforce authentication and return 401 when unauthenticated.
 - [ ] CSRF review and security/dependency review complete.
 - [ ] Central authentication shared across Discovery and Campaigns proven against the pinned Listmonk release and the source specification.
-- [ ] Nginx `auth_request`, `/campaigns` path proxy and upstream isolation verified.
-- [ ] Listmonk schema/migrations proven compatible with the single approved PostgreSQL database.
+- [ ] Nginx central auth, `/campaigns` path proxy and upstream isolation verified.
+- [ ] Pinned Listmonk schema/search_path/migrations/extensions proven compatible with the one persistent `leadpulse_uk` database; least-privilege object isolation documented.
 - [ ] CTO reviews and accepts Gate 1 before Gate 2 begins.
 
 Unified authentication requirements and outstanding verification: `docs/AUTHENTICATION_INTEGRATION.md`.
