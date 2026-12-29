@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticateRequest } from '../../../../../auth';
-import { createDatabasePool } from '../../../../../db';
+import { authenticateRequest } from '../../../../auth';
+import { createDatabasePool } from '../../../../db';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

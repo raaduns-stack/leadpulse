@@ -1,4 +1,5 @@
 import { createDatabasePool } from '../db';
+import type { PoolClient } from 'pg';
 import { processClaimedDiscoveryBatch } from '../discovery/engine';
 
 const enabled = process.env.DISCOVERY_WORKER_ENABLED === 'true';
@@ -15,7 +16,7 @@ const pool = createDatabasePool();
 let stopping = false;
 let busy = false;
 let timer: ReturnType<typeof setInterval> | undefined;
-let lockClient: Awaited<ReturnType<typeof pool.connect>> | undefined;
+const lockState: { client: PoolClient | null } = { client: null };
 
 async function updateStatus(status: 'running'|'stopped'|'error', patch: Record<string, unknown> = {}) {
   await pool.query(
@@ -59,17 +60,18 @@ async function shutdown() {
   stopping = true;
   if (timer) clearInterval(timer);
   await updateStatus('stopped').catch(()=>undefined);
-  if (lockClient) {
-    await lockClient.query('SELECT pg_advisory_unlock(781234,2)').catch(()=>undefined);
-    lockClient.release();
+  if (lockState.client) {
+    await lockState.client.query('SELECT pg_advisory_unlock(781234,2)').catch(()=>undefined);
+    lockState.client.release();
+    lockState.client = null;
   }
   await pool.end();
 }
 
 async function main() {
   try {
-    lockClient = await pool.connect();
-    const lock = await lockClient.query('SELECT pg_try_advisory_lock(781234,2) AS acquired');
+    lockState.client = await pool.connect();
+    const lock = await lockState.client.query('SELECT pg_try_advisory_lock(781234,2) AS acquired');
     if (!lock.rows[0]?.acquired) throw new Error('Another discovery worker already holds the singleton lock');
     await updateStatus('running');
     process.on('SIGINT',()=>{ void shutdown(); });
@@ -79,9 +81,10 @@ async function main() {
     console.log(`Discovery worker started: ${workerId}; batch=${batchSize}; intervalMs=${intervalMs}`);
   } catch(error) {
     console.error(error instanceof Error ? error.message : 'Discovery worker failed to start');
-    if(lockClient) {
-      await lockClient.query('SELECT pg_advisory_unlock(781234,2)').catch(()=>undefined);
-      lockClient.release();
+    if(lockState.client) {
+      await lockState.client.query('SELECT pg_advisory_unlock(781234,2)').catch(()=>undefined);
+      lockState.client.release();
+      lockState.client = null;
     }
     await pool.end();
     process.exitCode=1;

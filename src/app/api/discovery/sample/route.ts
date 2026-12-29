@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticateRequest } from '../../../../../auth';
-import { createDatabasePool } from '../../../../../db';
-import { isSameOriginRequest } from '../../../../../csrf';
-import { fetchSourceRecordById, matchesRuleConditions, renderQueryTemplate } from '../../../../../discovery/engine';
+import { authenticateRequest } from '../../../../auth';
+import { createDatabasePool } from '../../../../db';
+import { isSameOriginRequest } from '../../../../csrf';
+import { fetchSourceRecordById, matchesRuleConditions, renderQueryTemplate } from '../../../../discovery/engine';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
     for(const item of ids.rows) {
       const record=await fetchSourceRecordById(pool,String(item.id));
       if(!record) { samples.push({id:String(item.id),status:'source_record_missing',previews:[]}); continue; }
-      const previews=rules.rows.map(rule=>{
+      const previews=rules.rows.map((rule: {id:string|number;name:string;query_template:string;when_conditions:unknown})=>{
         const rendered=renderQueryTemplate(rule.query_template,record);
         return {ruleId:Number(rule.id),ruleName:rule.name,matches:matchesRuleConditions(rule.when_conditions,record),
           query:rendered.query,droppedTokens:rendered.droppedClauses};
