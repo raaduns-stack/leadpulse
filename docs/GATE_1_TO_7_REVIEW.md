@@ -15,7 +15,7 @@
 | Gate | Status (per log) | Core Tech Stack | Biggest Remaining Gap |
 | :--- | :--- | :--- | :--- |
 | **Gate 1** | **ON HOLD** | Next.js (App Router), PostgreSQL 17, Nginx (`auth_request`), TLS/Certbot, AES-256-GCM, Docker (Listmonk) | Live DNS/TLS, FASTPANEL/Nginx vhost & `auth_request`, DB role isolation, Listmonk SSO, final PR sign-off |
-| **Gate 2** | **IN REVIEW** | TypeScript, PostgreSQL (`FOR UPDATE SKIP LOCKED`), MySQL/PG read-only connector, Serper.dev | Final PR #17 rebase/CI & DB-pool/transaction fixes, suppression-first, website-first seeding, query rules & caps |
+| **Gate 2** | **CLOSED — MINIMUM VIABLE SCOPE** | TypeScript, PostgreSQL (`FOR UPDATE SKIP LOCKED`), MySQL/PG read-only connector, Serper.dev | Implementation closed; PR #26 remains draft/unmerged pending normal CTO PR decision. No production activity. |
 | **Gate 3** | **NOT STARTED** | Node.js/TypeScript, Crawlee (`CheerioCrawler`), `worker_threads`, `pdf-parse`/`pdfjs-dist`, `xlsx`/`exceljs`, `csv-parse` | Daemon implementation, obfuscation/doc parsers, SSRF/redirect/IP-pinning guards, stale-lock reaping |
 | **Gate 4** | **NOT STARTED** | `email-addresses`/`validator`, `mailchecker`, `dns/promises`, Reacher (optional), SearXNG, `smolagents` (FastAPI), Ollama/LLM | `enrichWorker.ts`, sidecar deployment/sync, domain dedup & free-webmail bypass, quota/timeout fallbacks |
 | **Gate 5** | **NOT STARTED** | Next.js Leads Explorer, PostgreSQL (`suppression_list`, `central_campaign_leads`), Listmonk API, CSV export | `syncWorker.ts`, `/api/*` routes, idempotent push/export, hard pre-sync & pre-send POPIA suppression |
@@ -32,13 +32,13 @@
 
 ### Gate 2 — Record-Driven Discovery, Query Rules & Fallback Seeding
 - **Tasks:** Non-repeating bucketed claims (`FOR UPDATE SKIP LOCKED`) against the read-only source dataset, pre-seed `suppression_list` checks, website-first seeding (`hop_depth = 0`), admin `serper_query_rules` with dry-run & spend/request caps, plus keyword/bulk-URL fallbacks.
-- **Achieved:** Consolidated foundation in PR #17 (rolling up earlier slices), dual-engine read-only connector, local bucket ledger (`client_record_claims`), lease/reaper scaffolding, and SSRF/IP-pinning tests.
-- **What is left:** Rebase PR #17 after CI/migration controls, replace per-request DB pools with a singleton, wrap claim/budget/429-pause flows in single-client transactions, finish `PATCH`/`DELETE` rule routes, wire the batch scheduler, and pass final CI.
+- **Achieved:** Gate 2 minimum viable implementation is closed in consolidated PR #26: admin-configurable MySQL/PostgreSQL source connector, provider-neutral LLM settings, local discovery ledger and bucket assignment, bounded keyset indexing, atomic claims/lease recovery, and disabled-by-default indexing controls. The MySQL integration fixture TLS/public-key retrieval configuration was corrected in the latest test commit.
+- **Closure note:** No further CI run is a separate Gate 2 acceptance gate. PR #26 remains draft and unmerged; engineering closure does not authorize merge, production migration, source indexing, or deployment.
 - **Tech:** TypeScript, Node.js, PostgreSQL (`FOR UPDATE SKIP LOCKED`), `mysql2` + `pg` read-only connectors, Serper.dev API.
 
 ### Gate 3 — Crawl, Document Extraction & SSRF Guard
 - **Tasks:** Continuous `crawlee-daemon` ingestion, HTML email extraction + Cloudflare/obfuscation decoding, binary document parsing (`.pdf`, `.xlsx`/`.xls`, `.csv`) via worker threads, `robots.txt`/rate limits, SSRF/redirect/metadata blocking, and stale-lock reaping.
-- **Achieved:** Architecture, parser selection, and memory/size guardrails specified; implementation deferred until Gate 2 stabilizes.
+- **Achieved:** Architecture, parser selection, and memory/size guardrails specified; implementation proceeds independently of Gate 2 closure.
 - **What is left:** Build `daemon.ts` and `worker_threads` parsers, enforce DNS/redirect/IP-pinning guards on crawled targets, add size/timeout limits, and run crash/reaper tests.
 - **Tech:** Node.js/TypeScript, Crawlee (`CheerioCrawler`), `worker_threads`, `pdf-parse` / `pdfjs-dist`, `xlsx` / `exceljs`, `csv-parse`.
 

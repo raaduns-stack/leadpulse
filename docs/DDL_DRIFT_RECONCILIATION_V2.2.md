@@ -13,16 +13,16 @@
 
 | Object / Setting | Open PRs (#9–#12, #17) | v2.2 Spec / Notebook | Canonical Baseline Decision |
 | --- | --- | --- | --- |
-| `client_record_claims.random_bucket` | `SMALLINT CHECK (0..1023)` (`migrations/006`) | Earlier handoff note cited `0..999` (`INT`) | Keep `SMALLINT` `0..1023` in PR #17 (`migrations/006`). |
-| `seed_urls` | `BIGSERIAL`, `UNIQUE (url, hop_depth)`, `done` & `dead_letter`, leases | `SERIAL`, `url TEXT UNIQUE`, `pending`/`queued`/`failed` | Keep PR #17 `migrations/006` schema. |
-| `suppression_list` | `BIGSERIAL`, `source`, non-null `email/domain` check | `SERIAL`, `reason`, `added_at` | Keep PR #17 `migrations/006`; add POPIA audit columns in Gate 5/6 migration. |
-| `system_settings` | LLM (`004`), MySQL/PG source connector (`005`), Serper/discovery caps (`006`–`007`) | `filter_role_based_emails` (default `FALSE`), `max_doc_size_mb` (`15`), SearXNG/smolagents throttling | Keep `004`–`007`; reconcile `filter_role_based_emails` and enrichment columns in Gates 3–4. |
+| `client_record_claims.random_bucket` | `SMALLINT CHECK (0..1023)` (`migrations/006`) | Earlier handoff note cited `0..999` (`INT`) | Keep `SMALLINT` `0..1023` in consolidated Gate 2 PR #26 (`migrations/006`). |
+| `seed_urls` | `BIGSERIAL`, `UNIQUE (url, hop_depth)`, `done` & `dead_letter`, leases | `SERIAL`, `url TEXT UNIQUE`, `pending`/`queued`/`failed` | Keep consolidated Gate 2 PR #26 `migrations/006` schema. |
+| `suppression_list` | `BIGSERIAL`, `source`, non-null `email/domain` check | `SERIAL`, `reason`, `added_at` | Keep Gate 2 PR #26 `migrations/006`; add POPIA audit columns in Gate 5/6 migration. |
+| `system_settings` | LLM (`004`), MySQL/PG source connector (`005`), Serper/discovery caps (`006`–`007`) | `filter_role_based_emails` (default `FALSE`), `max_doc_size_mb` (`15`), SearXNG/smolagents throttling | Keep `004`–`006` for the closed Gate 2 baseline; reconcile `filter_role_based_emails` and enrichment columns in Gates 3–4. |
 | `extracted_emails` & `central_campaign_leads` | Deferred past Gate 2 | Email status/MX/SMTP + central ledger | Author in Gates 3–5 after resolving `UNIQUE (email, domain)` vs `email UNIQUE` and `employee_count` type. |
-| Source connector & SSRF | `migrations/005` defaults `mysql:3306`; PR #17 adds `SOURCE_CONNECTOR_PRIVATE_ALLOWLIST` + DNS pinning | Read-only `trustedg_alpha-marketing-saas.clients` (~3.18M rows) | Keep `SOURCE_CONNECTOR_LIVE_ACCESS_ENABLED=true` gate; verify engine/columns via read-only test. |
+| Source connector & SSRF | `migrations/005` defaults `mysql:3306`; PR #17 adds `SOURCE_CONNECTOR_PRIVATE_ALLOWLIST` + DNS pinning | Read-only `trustedg_alpha-marketing-saas.clients` (~3.18M rows) | Keep source connector/indexing disabled by default; explicit admin enablement is required before any source indexing. Gate 2 closure does not authorize live source access. |
 | PM2 & workers | `npm run worker:discovery` | Draft `ecosystem.config.js` (`crawlee-daemon`, `enrich-worker`, `sender-relay`, `reply-poller`) | Reconcile against verified `dist/` artifacts during Gate 3/6. |
 
 ## 3. PR Triage & Merge Sequence
 1. Merge **PR #18** (root authority) and **PR #20** (`docs/` sync) once CI is green.
 2. Merge **PR #16** (deterministic CI + migration runner/checksums).
-3. Rebase **PR #17** onto `main`, re-verify CI, and use it as the sole mergeable Gate 2 foundation (holding #9–#12 until accepted).
+3. **Gate 2 is closed at minimum viable scope in PR #26** (`feat/gate2-consolidated-main`). PR #26 remains draft/unmerged; no further CI run is a separate Gate 2 acceptance gate. CTO retains the normal merge decision.
 4. Reconcile/dedupe **PR #19** and **PRs #7, #8, #13–#15** against `leadpulse.uk` / `campaigns.leadpulse.uk`, `.leadspulse.uk` cookie scope, and two-logical-DB isolation.

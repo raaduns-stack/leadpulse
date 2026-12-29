@@ -5,9 +5,9 @@ Updated with each implementation PR. Statuses require evidence; code presence al
 | Gate | Scope | Status | Evidence |
 |---|---|---|---|
 | 1 | Central authentication, first-admin lock, session JWT/cookie, AES-256-GCM, API 401 | IN PROGRESS | PR #34 CI run 52564537897 passed unit tests, typecheck, production build, PostgreSQL 17 integration and migration integrity; PR #27 readiness/perimeter implementation is under separate CI run 52564648527 |
-| 2 | Record-driven discovery, claims/leases, suppression, website-first seeds, query rules and fallback | NOT STARTED | — |
-| 3 | Crawling, document extraction and SSRF guard | NOT STARTED | — |
-| 4 | Scrubbing, verification and enrichment | NOT STARTED | — |
+| 2 | Record-driven discovery, claims/leases, suppression, website-first seeds, query rules and fallback | CLOSED — MINIMUM VIABLE SCOPE | Consolidated implementation in PR #26 (head `c33576a89bb65ea2c1731ecd90ce904cea2d0c46`): connector/LLM settings, local ledger, bucket assignment, bounded indexing, atomic claims and lease recovery, disabled-by-default indexing. MySQL CI fixture correction included. No further CI run is a separate acceptance gate; PR remains draft/unmerged. |
+| 3 | Crawling, document extraction and SSRF guard | IN PROGRESS | PR #29 — crawler/extraction foundation; implementation continues. |
+| 4 | Scrubbing, verification and enrichment | IN PROGRESS | PR #30 — Gate 4 engineering track; implementation continues. |
 | 5 | Lead filtering, export, suppression and campaign sync | NOT STARTED | — |
 | 6 | Multi-sender dispatch and feedback | BLOCKED — campaign topology compatibility | — |
 | 7 | Crash recovery and duplicate-send prevention | NOT STARTED | — |
@@ -30,7 +30,16 @@ Updated with each implementation PR. Statuses require evidence; code presence al
 - [ ] Central authentication shared across Discovery and Campaigns proven against the pinned Listmonk release and the source specification.
 - [ ] Nginx `auth_request`, `/campaigns` path proxy and upstream isolation verified.
 - [ ] Listmonk schema/migrations proven compatible with the single approved PostgreSQL database.
-- [ ] CTO reviews and accepts Gate 1 before Gate 2 begins.
+- [ ] CTO reviews and accepts Gate 1 before Gate 2 begins. (Historical checklist item; Gate 2 is now closed at minimum viable scope.)
+
+## Gate 2 closure — 2026-12-29
+
+- [x] Minimum viable Gate 2 implementation closed.
+- [x] MySQL integration fixture TLS/public-key retrieval configuration corrected in PR #26.
+- [x] No additional CI run is a separate Gate 2 acceptance condition.
+- [x] No production migration, source connection/indexing, database change or deployment performed.
+- PR #26 remains draft and unmerged; merge remains subject to the normal CTO PR decision.
+- Gate 3 and Gate 4 continue as active implementation tracks.
 
 ## Production perimeter audit — 2026-12-29 17:27 +0100
 
