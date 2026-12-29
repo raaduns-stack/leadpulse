@@ -54,6 +54,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - run: npm run db:migrate -- --apply
       - run: npm run test:integration
 
   migration-integrity:
