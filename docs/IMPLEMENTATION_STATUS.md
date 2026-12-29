@@ -40,9 +40,14 @@ PR #11 contains an obsolete Gate 1 acceptance statement. It is void and non-auth
 - [x] Atomic `FOR UPDATE SKIP LOCKED` claims and expired-lease reaper.
 - [ ] Verify source connector with a dedicated read-only source DB account and approved host/network policy.
 - [ ] Add complete source-indexer pagination/duplicate/read-only integration coverage.
-- [ ] Implement suppression-first checks, website-first seed insertion and normalized root-origin deduplication.
-- [ ] Implement rule templating, conditions, dry-run preview, query caps and Serper quota pause.
-- [ ] Implement manual keyword and bulk URL fallback, scheduling, admin UI and telemetry.
+- [x] Implement suppression-first checks across record, keyword-result and bulk URL seeding; suppressed records are marked locally without search calls.
+- [x] Implement website-first root-origin insertion and the `skip_serper_if_website_exists` / `run_both` policy.
+- [x] Implement admin-authored query rule APIs, token rendering, conditions, priority, stop-on-match, per-record limits, per-rule/global daily request caps, estimated spend reservation, admin pause/resume and HTTP 429 auto-pause.
+- [x] Implement admin-configured Serper key, cost-per-request, caps, enable and dry-run controls; search remains fail-closed until a positive cost and caps are configured and dry-run is disabled.
+- [x] Implement manual keyword campaign create/run and bulk URL insertion with exact deep-link plus root-origin seeding and suppression filtering.
+- [x] Add rule preview endpoint for supplied sample records; unit/integration coverage exercises suppression, website-first, query rules/caps and fallback deduplication.
+- [ ] Connect the batch processor to the approved scheduler/worker lifecycle; add unclaimed-record sampling and full dashboard telemetry.
+- [ ] Verify the live source mapping with the admin connection-test workflow and obtain separate CTO authorization before any live source connection/indexing.
 - [ ] CTO authorizes source connection details and any live indexing separately.
 
 ## Operational invariants

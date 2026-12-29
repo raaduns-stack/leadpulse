@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticateRequest } from '../../../../../auth';
-import { createDatabasePool } from '../../../../../db';
-import { isSameOriginRequest } from '../../../../../csrf';
-import { addBulkSeeds } from '../../../../../discovery/engine';
+import { authenticateRequest } from '../../../../auth';
+import { createDatabasePool } from '../../../../db';
+import { isSameOriginRequest } from '../../../../csrf';
+import { addBulkSeeds } from '../../../../discovery/engine';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

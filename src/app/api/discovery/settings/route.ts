@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticateRequest } from '../../../../../auth';
-import { createDatabasePool } from '../../../../../db';
-import { isSameOriginRequest } from '../../../../../csrf';
-import { encryptSecret } from '../../../../../security';
+import { authenticateRequest } from '../../../../auth';
+import { createDatabasePool } from '../../../../db';
+import { isSameOriginRequest } from '../../../../csrf';
+import { encryptSecret } from '../../../../security';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -52,15 +52,15 @@ export async function PUT(request:NextRequest) {
     serper_daily_spend_cap=COALESCE($6,serper_daily_spend_cap),
     serper_cost_per_request_usd=COALESCE($7,serper_cost_per_request_usd),
     serper_api_key_enc=CASE WHEN $8 THEN NULL WHEN $9::text IS NOT NULL THEN $9 ELSE serper_api_key_enc END,
-    serper_paused=CASE WHEN $10 THEN FALSE ELSE serper_paused END,
-    serper_pause_reason=CASE WHEN $10 THEN NULL ELSE serper_pause_reason END,
+    serper_paused=CASE WHEN $10 THEN FALSE WHEN $11 THEN TRUE ELSE serper_paused END,
+    serper_pause_reason=CASE WHEN $10 THEN NULL WHEN $11 THEN COALESCE(NULLIF($12::text,''),'Paused by administrator') ELSE serper_pause_reason END,
     updated_at=NOW() WHERE id=1
     RETURNING discovery_enabled,discovery_website_mode,discovery_dry_run,serper_enabled,
     serper_daily_request_cap,serper_daily_spend_cap,serper_cost_per_request_usd,
     serper_paused,serper_pause_reason,(serper_api_key_enc IS NOT NULL) AS has_api_key`,
     [v.discovery_enabled??null,mode,v.discovery_dry_run??null,v.serper_enabled??null,
      v.serper_daily_request_cap??null,v.serper_daily_spend_cap??null,v.serper_cost_per_request_usd??null,
-     v.clear_api_key===true,encrypted,v.resume_serper===true]);
+     v.clear_api_key===true,encrypted,v.resume_serper===true,v.pause_serper===true,typeof v.pause_reason==='string'?v.pause_reason.slice(0,250):null]);
   if(!result.rowCount) return NextResponse.json({error:'Settings not initialized'},{status:503});
   return NextResponse.json(result.rows[0],{headers:{'Cache-Control':'no-store'}});
  } catch(error) { return NextResponse.json({error:error instanceof Error?error.message:'Unable to save settings'},{status:400}); }

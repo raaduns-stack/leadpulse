@@ -147,7 +147,8 @@ async function reserveSerperBudget(pool: Pool, ruleId?: number): Promise<{ apiKe
     await client.query('BEGIN');
     const locked = await client.query(
       `SELECT serper_api_key_enc, serper_daily_request_cap, serper_daily_spend_cap,
-              serper_cost_per_request_usd, serper_paused, serper_usage_date
+              serper_cost_per_request_usd, serper_paused, serper_usage_date,
+              serper_requests_today, serper_spend_today
          FROM system_settings WHERE id=1 FOR UPDATE`,
     );
     if (locked.rowCount !== 1) throw new Error('Discovery settings are not initialized');

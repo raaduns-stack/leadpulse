@@ -46,3 +46,23 @@ These remain separate Gate 2 implementation items. Crawlee work remains deferred
 3. Keep original PRs #9–#12 open/unmerged until the consolidated branch is accepted; close them only after CTO direction to avoid losing review history.
 4. No production migration or source scan is included in this PR. The migration runner's CI coverage is separate in PR #16.
 5. Gate 1 remains ON HOLD. This Gate 2 branch is not permission to bypass Gate 1 production prerequisites.
+
+
+## Gate 2 functional workflow implementation update
+
+The PR #17 follow-on commit adds the Gate 2 discovery workflow services and admin APIs:
+
+- Suppression-first record processing checks exact email plus website/email domain before any seed or search action; suppressed claims are marked locally.
+- Website-first processing inserts the normalized root origin at hop depth 0 and honors the configured skip-Serper/run-both mode.
+- Rule APIs support ordered templates, supported record tokens, conditions, stop-on-match, per-record query limits and Serper options. A preview endpoint renders a supplied sample record without calling Serper.
+- Global and per-rule daily request caps are reserved under PostgreSQL row locks. Estimated spend is reserved using an admin-configured per-request cost. Missing key/cost/caps fail closed; HTTP 429 and cap exhaustion pause Serper. Admin can pause/resume explicitly.
+- Manual keyword campaigns can be created and run; bulk URL insertion checks suppression and inserts exact deep links plus normalized root origins with URL/hop deduplication.
+- A bounded batch-processing service reads mapped source fields over a pinned, read-only source connection and processes local leases. CI integration tests use only disposable PostgreSQL fixtures.
+
+### Remaining before Gate 2 acceptance
+
+- The batch-processing service is not yet wired into the production scheduler/worker lifecycle; do not activate it.
+- Dry-run preview currently accepts a supplied sample record; automatic sampling of 5–10 unclaimed source records and full dashboard telemetry remain outstanding.
+- Admin field mapping must be verified against the actual source schema using the connection-test workflow.
+- No live source connection/indexing or Serper production calls are authorized by this PR. CI uses a disposable PostgreSQL service only.
+- Run CI against the final follow-on commit and resolve every failure before considering Gate 2 review. Gate 1 remains ON HOLD and Gate 3 remains deferred.
