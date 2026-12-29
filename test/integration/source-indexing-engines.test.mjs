@@ -23,6 +23,7 @@ test('source ID indexing reads bounded pages from PostgreSQL and MySQL fixtures'
   const mysqlConfig = {
     host: process.env.MYSQL_HOST, port: Number(process.env.MYSQL_PORT || 3306),
     database: process.env.MYSQL_DATABASE, user: process.env.MYSQL_USER, password: process.env.MYSQL_PASSWORD,
+    ssl: { rejectUnauthorized: false },
   };
   const pgIds = [BigInt(Date.now()) * 10000n + BigInt(randomInt(1, 1000)), BigInt(Date.now()) * 10000n + BigInt(randomInt(1001, 2000))].map(String).sort();
   const myIds = [BigInt(Date.now()) * 20000n + BigInt(randomInt(1, 1000)), BigInt(Date.now()) * 20000n + BigInt(randomInt(1001, 2000))].map(String).sort();
