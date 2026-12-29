@@ -88,7 +88,7 @@ export async function indexSourceRecordIds(appPool: Pool, cursorInput: unknown, 
   } else {
     const { Client } = await import('pg');
     const client = new Client({
-      host: config.source_db_host, port: config.source_db_port, database: config.source_db_name,
+      host: pinnedHost.address, port: config.source_db_port, database: config.source_db_name,
       user: config.source_db_user, password, ssl: config.source_db_ssl ? { rejectUnauthorized: true, ...(pinnedHost.servername ? { servername: pinnedHost.servername } : {}) } : false,
       connectionTimeoutMillis: 5000, statement_timeout: 10000,
     });
