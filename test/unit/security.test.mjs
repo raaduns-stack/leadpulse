@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+process.env.NODE_ENV = 'production';
 process.env.MASTER_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
 const security = await import('../../src/security.ts');
 
@@ -34,4 +35,20 @@ test('session JWT rejects invalid claim types, roles and identifiers', () => {
   assert.equal(security.verifySession(security.signSession('not-a-user-id', 'd2719a7d-2b88-4a5f-9e6c-9b71a9e5cc3d', 'admin')), null);
   assert.equal(security.verifySession(security.signSession('42', 'not-a-uuid', 'admin')), null);
   assert.equal(security.verifySession(security.signSession('42', 'd2719a7d-2b88-4a5f-9e6c-9b71a9e5cc3d', 'root')), null);
+});
+
+test('production session cookie uses shared parent-domain scope and security flags', () => {
+  const c = security.sessionCookie('test-token');
+  assert.match(c, /(?:^|; )Domain=\.leadspulse\.uk(?:;|$)/);
+  assert.match(c, /(?:^|; )Secure(?:;|$)/);
+  assert.match(c, /(?:^|; )HttpOnly(?:;|$)/);
+  assert.match(c, /(?:^|; )SameSite=Lax(?:;|$)/);
+  assert.doesNotMatch(c, /leadpulse\.uk/);
+});
+
+test('production logout cookie clears the same parent-domain scope', () => {
+  const c = security.clearSessionCookie();
+  assert.match(c, /(?:^|; )Domain=\.leadspulse\.uk(?:;|$)/);
+  assert.match(c, /(?:^|; )Max-Age=0(?:;|$)/);
+  assert.match(c, /(?:^|; )Secure(?:;|$)/);
 });
