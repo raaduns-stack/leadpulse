@@ -20,19 +20,27 @@ test('temporary PostgreSQL service accepts queries', async () => {
   }
 });
 
-test('auth and login throttling migrations create central auth tables', async () => {
+test('auth and login throttling migrations create central auth tables in an isolated schema', async () => {
   assert.ok(process.env.DATABASE_URL, 'CI DATABASE_URL must point to the disposable PostgreSQL service');
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1, connectionTimeoutMillis: 5000 });
+  const schema = `ci_auth_${randomUUID().replaceAll('-', '')}`;
+  const client = await pool.connect();
   try {
+    await client.query(`CREATE SCHEMA "${schema}"`);
+    await client.query(`SET search_path TO "${schema}"`);
     for (const file of ['002_auth_and_sessions.sql', '003_login_rate_limits.sql']) {
       const migration = await readFile(resolve(process.cwd(), 'migrations', file), 'utf8');
-      await pool.query(migration);
+      await client.query(migration);
     }
-    const result = await pool.query(
-      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('users', 'user_sessions', 'login_attempt_limits') ORDER BY table_name",
+    const result = await client.query(
+      'SELECT table_name FROM information_schema.tables WHERE table_schema = $1 AND table_name IN (\'users\', \'user_sessions\', \'login_attempt_limits\') ORDER BY table_name',
+      [schema],
     );
     assert.deepEqual(result.rows.map(row => row.table_name), ['login_attempt_limits', 'user_sessions', 'users']);
   } finally {
+    await client.query('RESET search_path').catch(() => undefined);
+    await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`).catch(() => undefined);
+    client.release();
     await pool.end();
   }
 });
