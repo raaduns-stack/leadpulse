@@ -43,7 +43,9 @@ export async function resolvePublicDatabaseHost(host: string): Promise<PinnedDat
   const addresses = literalFamily
     ? [{ address: hostname, family: literalFamily }]
     : await lookup(hostname, { all: true, verbatim: true });
-  if (!addresses.length || addresses.some(item => !isPublicDatabaseAddress(item.address))) {
+  const privateAllowlist = (process.env.SOURCE_DB_ALLOWED_PRIVATE_HOSTS || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean);
+  const explicitlyAllowedPrivateHost = privateAllowlist.includes(hostname.toLowerCase());
+  if (!addresses.length || addresses.some(item => !isPublicDatabaseAddress(item.address)) && !explicitlyAllowedPrivateHost) {
     throw new Error('Source database host must resolve exclusively to public IP addresses');
   }
   const selected = addresses[0];
