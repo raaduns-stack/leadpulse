@@ -14,6 +14,10 @@ export async function POST(request: NextRequest) {
     const user = await authenticateRequest(pool, request.headers.get('cookie'));
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     if (user.role !== 'admin') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    const feature = await pool.query('SELECT discovery_enabled FROM system_settings WHERE id = 1');
+    if (feature.rowCount !== 1 || feature.rows[0].discovery_enabled !== true) {
+      return NextResponse.json({ error: 'Source indexing is disabled. Enable discovery explicitly in admin settings first.' }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
+    }
 
     let body: Record<string, unknown>;
     try {
