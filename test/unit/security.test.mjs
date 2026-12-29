@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 process.env.MASTER_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+process.env.NODE_ENV = 'production';
 const security = await import('../../src/security.ts');
 
 test('AES-256-GCM encrypt/decrypt round trip', () => {
@@ -34,4 +35,10 @@ test('session JWT rejects invalid claim types, roles and identifiers', () => {
   assert.equal(security.verifySession(security.signSession('not-a-user-id', 'd2719a7d-2b88-4a5f-9e6c-9b71a9e5cc3d', 'admin')), null);
   assert.equal(security.verifySession(security.signSession('42', 'not-a-uuid', 'admin')), null);
   assert.equal(security.verifySession(security.signSession('42', 'd2719a7d-2b88-4a5f-9e6c-9b71a9e5cc3d', 'root')), null);
+});
+
+test('session cookies use the canonical parent-domain scope', () => {
+  const token = security.signSession('42', 'd2719a7d-2b88-4a5f-9e6c-9b71a9e5cc3d', 'admin');
+  assert.match(security.sessionCookie(token), /; Domain=\\.leadpulse\\.uk$/);
+  assert.match(security.clearSessionCookie(), /; Domain=\\.leadpulse\\.uk$/);
 });
