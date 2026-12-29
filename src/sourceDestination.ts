@@ -13,7 +13,7 @@ for (const range of ['::/128','::1/128','::ffff:0:0/96','64:ff9b::/96','64:ff9b:
 }
 
 function normalizeAddress(address: string): { address: string; family: 4 | 6 } {
-  const mapped = /^::ffff:(\\d+\\.\\d+\\.\\d+\\.\\d+)$/i.exec(address);
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
   if (mapped) return { address: mapped[1], family: 4 };
   const family = isIP(address);
   if (family !== 4 && family !== 6) throw new Error('DNS returned an invalid address');
@@ -41,7 +41,7 @@ export type SourceDnsResolver = (hostname: string, options: { all: true; verbati
 
 /** Resolve afresh per attempt; validate every answer and return one immutable pinned address. */
 export async function resolveSourceDestination(host: string, resolver: SourceDnsResolver = lookup): Promise<ResolvedSourceDestination> {
-  const normalizedHost = host.replace(/^\\[|\\]$/g, '').toLowerCase().replace(/\\.$/, '');
+  const normalizedHost = host.replace(/^\[|\]$/g, '').toLowerCase().replace(/\.$/, '');
   const allowlist = privateAllowlist();
   const hostAllowed = allowlist.has(normalizedHost);
   const literalFamily = isIP(normalizedHost);
