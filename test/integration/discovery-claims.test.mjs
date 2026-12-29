@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { randomInt } from 'node:crypto';
 import pg from 'pg';
 import { claimDiscoveryRecords, reapExpiredDiscoveryLeases } from '../../src/sourceIndexer.ts';
 
@@ -31,7 +30,7 @@ test('Gate 2 migration is repeatable and creates local discovery tables', async 
 test('concurrent Gate 2 claimers receive disjoint local leases and expired leases are requeued', async () => {
   assert.ok(process.env.DATABASE_URL, 'CI DATABASE_URL must point to disposable PostgreSQL service');
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 8 });
-  const ids = Array.from({ length: 12 }, (_, index) => BigInt(Date.now()) * 1000n + BigInt(randomInt(1, 100000)) + BigInt(index));
+  const ids = Array.from({ length: 12 }, (_, index) => BigInt(Date.now()) * 100000n + BigInt(index + 1));
   try {
     await applyGate2Migration(pool);
     for (let i = 0; i < ids.length; i++) {

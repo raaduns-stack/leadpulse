@@ -19,7 +19,8 @@ test('Gate 2 discovery enforces suppression-first, website-first, query caps and
   assert.ok(process.env.DATABASE_URL,'CI DATABASE_URL must point to disposable PostgreSQL');
   process.env.MASTER_ENCRYPTION_KEY=Buffer.alloc(32,9).toString('base64');
   const pool=new Pool({connectionString:process.env.DATABASE_URL,max:4});
-  const ids=[BigInt(Date.now())*100000n+901n,BigInt(Date.now())*100000n+902n];
+  const stamp=BigInt(Date.now())*100000n;
+  const ids=[stamp+901n,stamp+902n,stamp+903n];
   let calls=0;
   const mockSearch=async(query,options,key)=>{
     calls++;
@@ -49,7 +50,7 @@ test('Gate 2 discovery enforces suppression-first, website-first, query caps and
     assert.deepEqual(root.rows.map(r=>r.url),['https://website-first.example/']);
 
     await pool.query("UPDATE system_settings SET discovery_website_mode='run_both' WHERE id=1");
-    const third=BigInt(Date.now())*100000n+903n;
+    const third=ids[2];
     await pool.query("INSERT INTO client_record_claims(client_record_id,random_bucket) VALUES ($1,3)",[third.toString()]);
     await pool.query(
       `INSERT INTO serper_query_rules(name,query_template,when_conditions,stop_on_match,max_queries_per_record,
