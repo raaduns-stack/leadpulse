@@ -2,7 +2,7 @@
 
 **Date:** December 29, 2026  
 **Repository:** `raaduns-stack/leadpulse`  
-**Status:** Point-in-time snapshot (verify live GitHub/VPS state before merging or deploying)
+**Status:** Point-in-time snapshot (verify live GitHub state before merging or deploying)
 
 ## Confirmed Architecture Decisions
 
@@ -14,54 +14,54 @@
 
 | Gate | Status (per log) | Core Tech Stack | Biggest Remaining Gap |
 | :--- | :--- | :--- | :--- |
-| **Gate 1** | **ON HOLD** | Next.js (App Router), PostgreSQL 17, Nginx (`auth_request`), TLS/Certbot, AES-256-GCM, Docker (Listmonk) | Live DNS/TLS, FASTPANEL/Nginx vhost & `auth_request`, DB role isolation, Listmonk SSO, final PR sign-off |
-| **Gate 2** | **IN REVIEW** | TypeScript, PostgreSQL (`FOR UPDATE SKIP LOCKED`), MySQL/PG read-only connector, Serper.dev | Final PR #17 rebase/CI & DB-pool/transaction fixes, suppression-first, website-first seeding, query rules & caps |
-| **Gate 3** | **NOT STARTED** | Node.js/TypeScript, Crawlee (`CheerioCrawler`), `worker_threads`, `pdf-parse`/`pdfjs-dist`, `xlsx`/`exceljs`, `csv-parse` | Daemon implementation, obfuscation/doc parsers, SSRF/redirect/IP-pinning guards, stale-lock reaping |
-| **Gate 4** | **NOT STARTED** | `email-addresses`/`validator`, `mailchecker`, `dns/promises`, Reacher (optional), SearXNG, `smolagents` (FastAPI), Ollama/LLM | `enrichWorker.ts`, sidecar deployment/sync, domain dedup & free-webmail bypass, quota/timeout fallbacks |
-| **Gate 5** | **NOT STARTED** | Next.js Leads Explorer, PostgreSQL (`suppression_list`, `central_campaign_leads`), Listmonk API, CSV export | `syncWorker.ts`, `/api/*` routes, idempotent push/export, hard pre-sync & pre-send POPIA suppression |
-| **Gate 6** | **BLOCKED** | Listmonk, Node.js `sender-relay` (`nodemailer`/SMTP, Google Apps Script Web Apps), `reply-poller`, webhooks | Atomic sender reservations, single-client DB txns, AES-256-GCM decrypt, bounce-to-lead-status sync |
-| **Gate 7** | **NOT STARTED** | PM2 (`ecosystem.config.js`, `pm2-logrotate`), Prometheus + Grafana, PostgreSQL leases/reaper, GitHub Actions CI, `pg_dump` | Crash/kill tests, lease recovery & DLQ proof, duplicate-send tests, end-to-end MVP sign-off |
+| **Gate 1** | **PASSED — CTO-approved scope** | Next.js (App Router), PostgreSQL 17, AES-256-GCM | None within the explicitly approved Gate 1 scope |
+| **Gate 2** | **IN REVIEW** | TypeScript, PostgreSQL (`FOR UPDATE SKIP LOCKED`), MySQL/PG read-only connector, Serper.dev | Final Gate 2 implementation review and acceptance |
+| **Gate 3** | **NOT STARTED** | Node.js/TypeScript, Crawlee (`CheerioCrawler`), `worker_threads`, document parsers | Implementation and verification |
+| **Gate 4** | **NOT STARTED** | `email-addresses`/`validator`, `mailchecker`, `dns/promises`, Reacher (optional), SearXNG, `smolagents` | Implementation and verification |
+| **Gate 5** | **NOT STARTED** | Next.js Leads Explorer, PostgreSQL, Listmonk API, CSV export | Implementation and verification |
+| **Gate 6** | **BLOCKED** | Listmonk, Node.js sender relay, SMTP, Google Apps Script, reply poller, webhooks | Implementation and verification |
+| **Gate 7** | **NOT STARTED** | PM2, Prometheus + Grafana, PostgreSQL leases/reaper, GitHub Actions CI | Implementation and verification |
 
 ## Gate-by-Gate Breakdown
 
 ### Gate 1 — Auth & Security Baseline
-- **Tasks:** Central login issuing a parent-domain `HttpOnly` cookie, `401` on unauthenticated `/api/*`, AES-256-GCM round-trip encryption & secret redaction, Nginx `auth_request` routing, and isolated DB/Listmonk setup.
-- **Achieved:** Auth/security foundations, cookie/readiness prep, routing doc alignment, and root/docs reconciliation.
-- **What is left:** Live DNS/TLS validation, FASTPANEL/Nginx vhost & `auth_request` verification, PostgreSQL 17 role isolation (`leadpulse_uk` + `listmonk` logical DBs, no runtime `fastuser` superuser), Listmonk SSO check, backup/restore proof, and merging/reconciling the Gate 1 PR chain.
-- **Tech:** Next.js App Router, PostgreSQL 17, Nginx (`auth_request`), TLS/Certbot, AES-256-GCM, Docker Compose (Listmonk).
+
+- **Approved scope:** Central authentication, first-admin lock, session JWT/cookie, AES-256-GCM credential handling and unauthenticated API response baseline.
+- **Achieved:** PR #34 merged. CI passed unit tests, typecheck, production build, PostgreSQL 17 integration and migration integrity. Same-origin protections, session/cookie regression coverage and deploy workflow validation are included.
+- **Status:** PASSED against the scope explicitly approved by the CTO. Additional infrastructure, DNS/TLS, Nginx, Listmonk and Campaigns integration checks are not Gate 1 acceptance conditions in this status record.
 
 ### Gate 2 — Record-Driven Discovery, Query Rules & Fallback Seeding
+
 - **Tasks:** Non-repeating bucketed claims (`FOR UPDATE SKIP LOCKED`) against the read-only source dataset, pre-seed `suppression_list` checks, website-first seeding (`hop_depth = 0`), admin `serper_query_rules` with dry-run & spend/request caps, plus keyword/bulk-URL fallbacks.
-- **Achieved:** Consolidated foundation in PR #17 (rolling up earlier slices), dual-engine read-only connector, local bucket ledger (`client_record_claims`), lease/reaper scaffolding, and SSRF/IP-pinning tests.
-- **What is left:** Rebase PR #17 after CI/migration controls, replace per-request DB pools with a singleton, wrap claim/budget/429-pause flows in single-client transactions, finish `PATCH`/`DELETE` rule routes, wire the batch scheduler, and pass final CI.
+- **Status:** Implementation is tracked separately; PR #26 remains draft/unmerged.
 - **Tech:** TypeScript, Node.js, PostgreSQL (`FOR UPDATE SKIP LOCKED`), `mysql2` + `pg` read-only connectors, Serper.dev API.
 
 ### Gate 3 — Crawl, Document Extraction & SSRF Guard
-- **Tasks:** Continuous `crawlee-daemon` ingestion, HTML email extraction + Cloudflare/obfuscation decoding, binary document parsing (`.pdf`, `.xlsx`/`.xls`, `.csv`) via worker threads, `robots.txt`/rate limits, SSRF/redirect/metadata blocking, and stale-lock reaping.
-- **Achieved:** Architecture, parser selection, and memory/size guardrails specified; implementation deferred until Gate 2 stabilizes.
-- **What is left:** Build `daemon.ts` and `worker_threads` parsers, enforce DNS/redirect/IP-pinning guards on crawled targets, add size/timeout limits, and run crash/reaper tests.
-- **Tech:** Node.js/TypeScript, Crawlee (`CheerioCrawler`), `worker_threads`, `pdf-parse` / `pdfjs-dist`, `xlsx` / `exceljs`, `csv-parse`.
 
-### Gate 4 — Scrubbing, Verification & SearXNG + smolagents Enrichment
-- **Tasks:** Local scrubbing (syntax, disposable, trap/role-based filters), DNS MX checks, optional Reacher SMTP check, and enrichment of valid leads via SearXNG + `smolagents` (domain dedup, free-webmail bypass, exact-email-first lookup, dynamic `system_settings` caps/fallbacks).
-- **Achieved:** Reference design and `enrichWorker.ts` / FastAPI sidecar blueprint documented; zero-SaaS-cost direction locked.
-- **What is left:** Implement and wire `enrichWorker.ts` with DB leases, deploy/verify SearXNG + `smolagents` (and optional Reacher), confirm `NO_PROXY` and quota/timeout fallbacks, and test status updates.
-- **Tech:** `email-addresses` / `validator`, `mailchecker`, `dns/promises` (`resolveMx`), Reacher (optional), SearXNG, Python `smolagents` + FastAPI, Ollama / configurable LLM.
+- **Tasks:** Continuous Crawlee ingestion, HTML email extraction and obfuscation decoding, binary document parsing via worker threads, robots/rate limits, SSRF protections and stale-lock reaping.
+- **Status:** NOT STARTED.
+- **Tech:** Node.js/TypeScript, Crawlee, `worker_threads`, document parsers.
+
+### Gate 4 — Scrubbing, Verification & Enrichment
+
+- **Tasks:** Local scrubbing, DNS MX checks, optional Reacher verification and enrichment through SearXNG + `smolagents`.
+- **Status:** NOT STARTED.
+- **Tech:** Email validation, DNS, Reacher (optional), SearXNG, Python `smolagents` + FastAPI, configurable LLM.
 
 ### Gate 5 — Filtering, Export, Suppression & Listmonk Push
-- **Tasks:** Leads Explorer filtering/search/selection, CSV export, POPIA `suppression_list` exclusions, and idempotent push to Listmonk and `central_campaign_leads`.
-- **Achieved:** UI blueprint and sync/suppression requirements documented.
-- **What is left:** Build `syncWorker.ts` and missing `/api/*` routes, enforce suppression both pre-sync and pre-send, verify idempotent retries (`synced_at`), and validate CSV export.
-- **Tech:** Next.js App Router, PostgreSQL (`extracted_emails`, `suppression_list`, `central_campaign_leads`), Listmonk API/DB integration.
+
+- **Tasks:** Leads Explorer filtering/search/selection, CSV export, suppression exclusions and idempotent push to Listmonk.
+- **Status:** NOT STARTED.
+- **Tech:** Next.js, PostgreSQL, Listmonk API/DB integration.
 
 ### Gate 6 — Throttled Multi-Sender Dispatch & Feedback Loop
-- **Tasks:** Atomic sender rotation across `custom_smtp` and `google_apps_script` within rolling 24h quotas and jitter, pre-send suppression blocking, and `reply-poller` + webhooks pausing sequences and updating `suppression_list` on replies, hard bounces, and unsubscribes.
-- **Achieved:** Transport choices and two-plane separation set; blocked pending Gate 1/5 foundations.
-- **What is left:** Implement atomic sender reservations, single-client DB transactions in `recordSenderDispatch`, real AES-256-GCM decryption in `relayServer.ts`, idempotent bounce/reply handling, and bounce-to-lead-status (`invalid`) updates.
-- **Tech:** Listmonk, Node.js `sender-relay` (`nodemailer`/SMTP, Google Apps Script Web Apps), `reply-poller`, webhook handlers, PostgreSQL (`campaign_senders`, `sender_send_logs`).
+
+- **Tasks:** Atomic sender rotation, rolling quotas and jitter, pre-send suppression blocking, reply polling and webhook feedback.
+- **Status:** BLOCKED pending its prerequisites.
+- **Tech:** Listmonk, Node.js sender relay, SMTP, Google Apps Script Web Apps, reply poller and webhooks.
 
 ### Gate 7 — Crash & Duplicate-Send Recovery
-- **Tasks:** Kill workers mid-batch, verify stale-lease recovery and retry/DLQ limits, prove zero dropped seeds/leads and zero duplicate campaign sends, and complete end-to-end MVP & operational checks.
-- **Achieved:** CI test workflow concepts and PM2/log-rotation specs drafted.
-- **What is left:** Execute fault-injection tests (SIGKILL/restart during claims, enrichment, sync, and relay), verify idempotency keys under concurrency, confirm `pg_dump` restore & **Prometheus + Grafana** monitoring/alerts, and sign off MVP.
-- **Tech:** PM2 (`ecosystem.config.js`, `pm2-logrotate`), Prometheus + Grafana, PostgreSQL leases/reaper, GitHub Actions CI + ephemeral Postgres/mocks, `pg_dump`, Nginx/firewall checks.
+
+- **Tasks:** Worker fault injection, stale-lease recovery, retry/DLQ limits, duplicate-send prevention, restore verification and monitoring.
+- **Status:** NOT STARTED.
+- **Tech:** PM2, Prometheus + Grafana, PostgreSQL leases/reaper, GitHub Actions CI and `pg_dump`.
