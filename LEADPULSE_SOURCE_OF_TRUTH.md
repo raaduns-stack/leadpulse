@@ -3,7 +3,9 @@
 **Document status:** Project baseline (superior authority)  
 **Owner / decision authority:** CTO  
 **Engineering owner:** Lead engineer / implementation agent  
-**Production domain:** https://leadpulse.uk (campaigns: https://campaigns.leadpulse.uk, shared cookie scope: `.leadpulse.uk`)  
+**Production domain:** https://leadspulse.uk  
+**Campaigns subdomain:** https://campaigns.leadspulse.uk  
+**Shared cookie scope:** `.leadspulse.uk`  
 **Production host:** 169.58.178.201 (Ubuntu 22.04.5 LTS, FASTPANEL)  
 **Last baseline audit:** 2026-12-28  
 **Last source-of-truth reconciliation:** 2026-12-29
@@ -25,22 +27,19 @@ LeadPulse (internal crawler engine codename: **CrawlForge**) is a self-hosted, c
 
 ## 3. Confirmed user experience and URL contract
 
-The public entry point uses subdomain routing on the parent domain with a shared `.leadpulse.uk` cookie scope and Nginx `auth_request` perimeter enforcement:
+The public entry point uses subdomain routing on the CTO-approved domain `leadspulse.uk`:
 
-- `https://leadpulse.uk/` — branded landing page and primary entry point.
-- `https://leadpulse.uk/main` — LeadPulse main dashboard (discovery, operations, leads, and settings).
-- `https://campaigns.leadpulse.uk/` — campaign centre (Listmonk-based campaign UI).
+- `https://leadspulse.uk/` — branded landing page and LeadPulse main dashboard (discovery, operations, leads, and settings).
+- `https://campaigns.leadspulse.uk/` — campaign centre (Listmonk-based campaign UI), protected via Nginx `auth_request` and shared `HttpOnly`, `Secure` session cookie scoped to `Domain=.leadspulse.uk`.
 
-Earlier placeholder examples (`leads.yourdomain.com`, `campaigns.yourdomain.com`, `*.yourdomain.com`, `Domain=.yourdomain.com`) and the earlier `/campaigns` subpath draft are **superseded** by this subdomain routing contract.
-
-**Routing constraint:** Listmonk is bound on loopback (`127.0.0.1:9000`) behind Nginx on `campaigns.leadpulse.uk`. Verify session/cookie propagation, static assets, API requests, redirects, and login/RBAC behavior before enabling public traffic.
+Earlier subdomain placeholders (`leads.yourdomain.com`, `campaigns.yourdomain.com`, `*.yourdomain.com`, `Domain=.yourdomain.com`), the superseded `leadpulse.uk` spelling, and the earlier `/campaigns` path-prefix draft are **superseded** by this routing contract.
 
 ## 4. Target architecture
 
 - `/opt/leadpulse` — discovery pipeline, workers, PostgreSQL application integration, and Next.js dashboard.
 - `/opt/campaign-engine` — Listmonk runtime/Compose stack (no database container), campaign custom theme, sender relay, and reply poller.
 - `/opt/leadpulse/searxng` (or the exact specification-approved location) — SearXNG configuration (`settings.yml`) and enrichment sidecar integration.
-- Nginx — sole public web entry point; route `leadpulse.uk` and `campaigns.leadpulse.uk` to loopback services.
+- Nginx — sole public web entry point; route `leadspulse.uk` and `campaigns.leadspulse.uk` (with `auth_request`) to loopback services.
 - PM2 — manage Node.js dashboard/workers/relay processes as defined by the implementation and verified process configuration.
 - Docker Compose — manage Listmonk and specified sidecars. Under the CTO-approved Option A topology, Compose must **not** provision a PostgreSQL database container or persistent database volume.
 
@@ -50,7 +49,7 @@ Expected local service ports from the specifications include dashboard `3000`, L
 
 - **Primary discovery source:** Read-only connector to `trustedg_alpha-marketing-saas.clients` (~3.18M rows). Never mutate the source dataset or its schema. Track consumption, leases, and retries in LeadPulse-owned storage (`client_record_claims`).
 - **Claiming & seeding:** Claim records using bucketed selection and transactional `FOR UPDATE SKIP LOCKED` leases; avoid full-table `ORDER BY RANDOM()`. Normalize and enqueue a valid source website directly at `hop_depth = 0` before optional Serper queries, honoring `skip_serper_if_website_exists` vs. `run_both`. Support manual keyword (`keyword_campaigns`) and bulk-URL fallback seeding.
-- **Ingestion & extraction:** Continuous Crawlee daemon (`CheerioCrawler` + in-memory queue storage to avoid inode exhaustion), HTML parsing (including Cloudflare `data-cfemail` XOR hex and `[at]`/`[dot]` decoding), and `worker_threads` pool extraction for PDF, XLSX, and CSV documents up to 15 MB. Enforce SSRF protections for private, loopback, link-local, and metadata addresses, including redirects and DNS resolution.
+- **Ingestion & extraction:** Continuous Crawlee daemon (`CheerioCrawler` + in-memory queue storage to avoid inode exhaustion), HTML parsing (including Cloudflare `data-cfemail` XOR hex and `[at]`/`[dot]` decoding), and `worker_threads` pool extraction for PDF, XLSX, and CSV documents up to 15 MB. Enforce SSRF protections for private, loopback, link-local, and metadata IPs, including redirects and DNS resolution.
 - **Scrubbing & verification:** Local syntax/disposable/trap-prefix scrubbing and DNS MX checks (`dns/promises`). Reacher is **optional/configurable** in the v2.2 spec, and **enabled** (`REACHER_ENABLED=true`) for the single-VPS MVP per the handoff pack, with graceful fallback on port-25 blocks/greylisting to Listmonk + `reply-poller`.
 - **Enrichment (SearXNG + smolagents):** Self-hosted FastAPI + `smolagents` microservice (`127.0.0.1:8090/enrich`) over local SearXNG JSON (`127.0.0.1:8080/search`), with zero per-lead SaaS fees.
   - Domain-level deduplication for company profiles and free-webmail bypass.
@@ -64,7 +63,7 @@ Expected local service ports from the specifications include dashboard `3000`, L
 
 ## 6. Security and privacy baseline
 
-- Central parent-domain authentication; use secure `HttpOnly` cookies scoped to `.leadpulse.uk` and protect all dashboard APIs (unauthenticated API calls return `401`). First-run `/setup` locks once the first admin exists.
+- Central parent-domain authentication; use secure `HttpOnly` cookies scoped to `.leadspulse.uk` and protect all dashboard APIs (unauthenticated API calls return `401`). First-run `/setup` locks once the first admin exists.
 - Encrypt stored source/sender/API credentials using AES-256-GCM (`MASTER_ENCRYPTION_KEY`) with key-version support; mask/redact on read and never log secrets or raw PII.
 - Restrict PM2 controls to explicit process/action allowlists using `execFile` (no shell interpolation).
 - Keep PostgreSQL, SMTP relay, Listmonk, SearXNG, smolagents, and Reacher private/loopback; Nginx HTTPS ingress only (ports 80/443).
@@ -78,7 +77,7 @@ Expected local service ports from the specifications include dashboard `3000`, L
 
 ## 8. Server and repository baseline (read-only audit 2026-12-28)
 
-- Hosting root: `/var/www/leadpulse_uk_usr/data/www/leadpulse.uk`.
+- Hosting root: `/var/www/leadspulse_uk_usr/data/www/leadspulse.uk` (legacy path identifier; canonical domain is `leadspulse.uk`).
 - Intended application directories: `/opt/leadpulse` and `/opt/campaign-engine`.
 - Runtime verified installed: Node.js v22.24.0, Docker 29.1.3, Docker Compose v2.40.3, PM2 7.1.4.
 - PostgreSQL cluster `17/main` is online on port `5432`. Databases present: `leadpulse_uk` (owner `postgres`), `postgres`, and `template1`. Only non-system schema found: `public` in `leadpulse_uk`. Login role `leadpulse_uk` (non-superuser) and `leadpulse_uk_grp` (no login) exist.
@@ -113,7 +112,7 @@ Expected local service ports from the specifications include dashboard `3000`, L
 ### 9.5 Other mandatory engineering gates
 - Single-VPS MVP only (no multi-node/subdomain wiring).
 - Sender-relay transactional & concurrency review before production use.
-- Validate `campaigns.leadpulse.uk` session/cookie and `auth_request` compatibility before declaring the portal route complete.
+- Validate `campaigns.leadspulse.uk` `auth_request` and Listmonk session/cookie behavior before declaring the portal route complete.
 - CI integration tests may only use an ephemeral runner-scoped PostgreSQL service (`leadpulse_ci`).
 - No database provisioning, migration, container startup, PM2 creation, or production deployment is authorized by documentation updates alone.
 
