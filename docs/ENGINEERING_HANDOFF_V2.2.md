@@ -66,8 +66,9 @@ CTO selected Option A on 2026-12-28:
 - Schema/role/grant/migration ownership remains unfrozen until Listmonk compatibility and least-privilege design are proven.
 - If Listmonk cannot isolate its objects in the single approved database, stop and return to the CTO; do not bypass Option A.
 
-**Status:** BLOCKED — compatibility and permission design  
-**Migration IDs / PR:** —
+**Status:** BLOCKED — consolidated contract review and Listmonk compatibility/permission design  
+**Contract:** [POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md](POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md)  
+**Migration IDs / PR:** None; documentation-only reconciliation.
 
 ## 2. Runtime configuration and PM2
 
