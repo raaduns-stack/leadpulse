@@ -9,6 +9,8 @@ const { Pool } = pg;
 
 test('authentication rejects inactive users and sessions bound to another user', async () => {
   assert.ok(process.env.DATABASE_URL, 'CI DATABASE_URL must point to disposable PostgreSQL only');
+  // Deterministic test-only key; production secrets are never read or changed by this test.
+  process.env.MASTER_ENCRYPTION_KEY ??= '01'.repeat(32);
   const { authenticateRequest } = await import('../../src/auth.ts');
   const { sessionCookie, signSession } = await import('../../src/security.ts');
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2, connectionTimeoutMillis: 5000 });
