@@ -32,4 +32,6 @@ Updated with each implementation PR. Statuses require evidence; code presence al
 
 Unified authentication requirements and outstanding verification: `docs/AUTHENTICATION_INTEGRATION.md`.
 
-No production database migration or deployment is performed by this feature branch.
+PostgreSQL schema reconciliation: CTO selected Option C on 2026-12-29. The consolidated contract is documentation-only and remains subject to the specific confirmations and Listmonk compatibility gate in [POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md](POSTGRESQL_CONSOLIDATED_SCHEMA_CONTRACT.md).
+
+No production database migration or deployment is performed by this documentation branch.
