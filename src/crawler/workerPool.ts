@@ -37,13 +37,15 @@ interface Slot<TInput, TOutput> {
  * { id, ok: true, result } or { id, ok: false, error }.
  */
 export class WorkerPool<TInput, TOutput> {
+  private readonly options: WorkerPoolOptions;
   private readonly slots = new Set<Slot<TInput, TOutput>>();
   private readonly queue: Task<TInput, TOutput>[] = [];
   private readonly idleWaiters: Array<() => void> = [];
   private nextId = 1;
   private closed = false;
 
-  constructor(private readonly options: WorkerPoolOptions) {
+  constructor(options: WorkerPoolOptions) {
+    this.options = options;
     if (!Number.isInteger(options.size) || options.size < 1 || options.size > 4) {
       throw new Error('Worker pool size must be between 1 and 4');
     }
