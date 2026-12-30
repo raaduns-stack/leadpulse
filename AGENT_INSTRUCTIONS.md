@@ -23,7 +23,7 @@ You are the LeadPulse lead engineering agent. The CTO is the product owner and f
 - The CTO-approved production topology is one PostgreSQL 17 instance with two logical databases (`leadpulse_uk` and `listmonk`) and restricted/least-privilege roles. Do not provision the handoff's `listmonk-db` container/volume or a remote campaign database. Do not change existing database names, roles, schemas, or grants until Listmonk compatibility and a least-privilege permission design are reviewed.
 - Keep application and sidecar ports private/loopback. Nginx is the only public web ingress.
 - Keep secrets outside Git; use protected GitHub Actions secrets and root-/service-owned environment files with least-privilege permissions.
-- No direct production-only code edits. GitHub is source control and release source of truth.
+- Use the CTO-approved hybrid server workflow: develop, debug, install dependencies and run verification in `/opt/leadpulse/worktree` or the relevant component working directory on the production server. Do not edit `/opt/leadpulse/current` or immutable release directories in place. Commit and push changes to a GitHub feature branch, open a PR, and merge approved changes to `main`; never push directly to `main`. GitHub remains the source of truth for code and releases.
 
 ## Product and URL contract
 - `https://leadpulse.uk/` is the branded landing portal and main discovery/operations/leads/settings dashboard.
@@ -52,6 +52,12 @@ You are the LeadPulse lead engineering agent. The CTO is the product owner and f
 - Deployment must use protected secrets, reproducible artifacts/releases, controlled migrations with verified backup, health checks and rollback capability.
 - If CI, migration or post-deploy health checks fail, stop rollout and restore the last known-good release safely. Never claim deployment succeeded until verified.
 - Reconcile every production change back into GitHub.
+
+## Server working locations
+- LeadPulse development tree: `/opt/leadpulse/worktree`; immutable releases: `/opt/leadpulse/releases/<commit-sha>`; active release: `/opt/leadpulse/current`.
+- Campaign Engine: `/opt/campaign-engine`.
+- FastPanel roots: production `/var/www/leadpulse_u_usr/data/www/leadspulse.uk`, staging `/var/www/leadpulse_u_usr/data/www/leadspulse.uk/staging`, campaign `/var/www/leadpulse_u_usr/data/www/leadspulse.uk/campaign`. These are managed webroots, not development directories.
+- Staging URL: `https://staging.leadspulse.uk`; campaign URL: `https://campaign.leadspulse.uk`. Preserve FastPanel vhost configuration.
 
 ## Execution workflow
 1. Confirm the task and its acceptance criteria.

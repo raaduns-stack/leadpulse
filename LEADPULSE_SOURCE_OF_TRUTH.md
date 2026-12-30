@@ -71,6 +71,15 @@ Expected local service ports from the specifications include dashboard `3000`, L
 
 ## 7. Production and engineering governance
 
+### CTO-approved hybrid server engineering workflow (2026-12-30)
+- Develop, debug, install dependencies and run verification directly on the production server in `/opt/leadpulse/worktree` and the relevant component working directory. Campaign Engine root is `/opt/campaign-engine`.
+- Never develop in `/opt/leadpulse/current` or edit immutable release directories in place. Deploy immutable releases under `/opt/leadpulse/releases/<commit-sha>` and update `current` only through the deployment process.
+- Commit and push server-side work to a GitHub feature branch, open a PR, and merge approved work into `main`. Never push directly to `main`. GitHub remains the source of truth for code and releases.
+- Install dependencies on the server in the relevant working directory using the committed lockfile. Keep dependencies and source out of FastPanel webroots.
+- FastPanel roots: production `/var/www/leadpulse_u_usr/data/www/leadspulse.uk`; staging `/var/www/leadpulse_u_usr/data/www/leadspulse.uk/staging`; campaign `/var/www/leadpulse_u_usr/data/www/leadspulse.uk/campaign`. Staging URL is `https://staging.leadspulse.uk`; campaign URL is `https://campaign.leadspulse.uk`. Preserve FastPanel-managed vhosts.
+- Staging is a website/root only, not a staging database. The production PostgreSQL database remains the only persistent application database; CI may use ephemeral runner-scoped PostgreSQL only.
+- Approved PR merge into `main` triggers production deployment immediately; no separate deployment approval.
+
 - Separate staging/development databases are forbidden; CI may use only an ephemeral runner-scoped PostgreSQL service.
 - Approved PR merge into GitHub `main` triggers production deployment immediately.
 - GitHub is the source of truth for code and releases. Build and verify one pipeline stage at a time with migrations, TypeScript compilation, tests, and live acceptance evidence.
