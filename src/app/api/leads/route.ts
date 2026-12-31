@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
     const filters = [`NOT EXISTS (SELECT 1 FROM suppression_list s WHERE (s.email IS NOT NULL AND lower(s.email)=lower(e.email)) OR (s.domain IS NOT NULL AND lower(s.domain)=lower(e.domain)))`];
     const values: unknown[] = [];
     if (status !== 'all') { values.push(status); filters.push(`e.status = $${values.length}`); }
-    if (search) { values.push('%' + search + '%'); filters.push(`(e.email ILIKE ${values.length} OR e.domain ILIKE ${values.length} OR COALESCE(e.full_name,'') ILIKE ${values.length} OR COALESCE(e.company_name,'') ILIKE ${values.length} OR COALESCE(e.job_title,'') ILIKE ${values.length} OR COALESCE(e.industry,'') ILIKE ${values.length} OR COALESCE(e.location,'') ILIKE ${values.length} OR COALESCE(e.keyword,'') ILIKE ${values.length})`); }
+    if (search) { values.push('%' + search + '%'); filters.push(`(e.email ILIKE $${values.length} OR e.domain ILIKE $${values.length} OR COALESCE(e.full_name,'') ILIKE $${values.length} OR COALESCE(e.company_name,'') ILIKE $${values.length} OR COALESCE(e.job_title,'') ILIKE $${values.length} OR COALESCE(e.industry,'') ILIKE $${values.length} OR COALESCE(e.location,'') ILIKE $${values.length} OR COALESCE(e.keyword,'') ILIKE $${values.length})`); }
     if (csv) filters.push(`e.status IN ('valid','enriched')`);
     const where = filters.join(' AND ');
     const result = await pool.query(

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getListmonkLists, upsertListmonkSubscriber, blockListmonkEmail } from '../../src/services/listmonk.ts';
+import { getListmonkLists, upsertListmonkSubscriber, blockListmonkEmail, blockListmonkDomain } from '../../src/services/listmonk.ts';
 
 const env = { LISTMONK_URL: process.env.LISTMONK_URL, LISTMONK_API_USER: process.env.LISTMONK_API_USER, LISTMONK_API_TOKEN: process.env.LISTMONK_API_TOKEN };
 function configure() {
@@ -74,6 +74,24 @@ test('email suppression uses Listmonk blocklist endpoint', async () => {
   try {
     await blockListmonkEmail('ada@example.org');
     assert.equal(calls[1].url.endsWith('/api/subscribers/8/blocklist'), true);
+    assert.equal(calls[1].method, 'PUT');
+  } finally { globalThis.fetch = original; restore(); }
+});
+
+test('domain suppression blocklists only exact-domain subscribers', async () => {
+  const original = globalThis.fetch; configure(); const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method ?? 'GET' });
+    if (calls.length === 1) return new Response(JSON.stringify({ data: { total: 2, results: [
+      { id: 11, email: 'one@example.org' }, { id: 12, email: 'two@example.org' },
+    ] } }), { status: 200 });
+    return new Response(JSON.stringify({ data: true }), { status: 200 });
+  };
+  try {
+    await blockListmonkDomain('example.org');
+    assert.equal(calls.length, 3);
+    assert.ok(calls[1].url.endsWith('/api/subscribers/11/blocklist'));
+    assert.ok(calls[2].url.endsWith('/api/subscribers/12/blocklist'));
     assert.equal(calls[1].method, 'PUT');
   } finally { globalThis.fetch = original; restore(); }
 });
