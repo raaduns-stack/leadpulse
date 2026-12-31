@@ -19,16 +19,31 @@ jobs:
     if: >-
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.head_sha == github.sha &&
       github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
+      - name: Skip stale CI runs
+        id: current-main
+        env:
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          CURRENT_MAIN_SHA="$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | awk 'NR==1 {print $1}')"
+          if [ "$CURRENT_MAIN_SHA" != "$DEPLOY_SHA" ]; then
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping stale main commit $DEPLOY_SHA; current main is $CURRENT_MAIN_SHA"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout exact CI-tested commit
+        if: steps.current-main.outputs.deploy == 'true'
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Validate production SSH configuration
+        if: steps.current-main.outputs.deploy == 'true'
         env:
           PRODUCTION_HOST: ${{ secrets.PRODUCTION_HOST }}
           PRODUCTION_USER: ${{ secrets.PRODUCTION_USER }}
@@ -50,6 +65,7 @@ jobs:
           ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "$PRODUCTION_USER@$PRODUCTION_HOST" 'node --version | grep -Eq "^v(22|2[3-9]|[3-9][0-9])\." && command -v npm >/dev/null && command -v pm2 >/dev/null && command -v rsync >/dev/null'
 
       - name: Transfer exact release
+        if: steps.current-main.outputs.deploy == 'true'
         env:
           PRODUCTION_HOST: ${{ secrets.PRODUCTION_HOST }}
           PRODUCTION_USER: ${{ secrets.PRODUCTION_USER }}
@@ -63,6 +79,7 @@ jobs:
             ./ "$PRODUCTION_USER@$PRODUCTION_HOST:/opt/leadpulse/releases/$RELEASE_SHA/"
 
       - name: Build, activate and health-check release
+        if: steps.current-main.outputs.deploy == 'true'
         env:
           PRODUCTION_HOST: ${{ secrets.PRODUCTION_HOST }}
           PRODUCTION_USER: ${{ secrets.PRODUCTION_USER }}
