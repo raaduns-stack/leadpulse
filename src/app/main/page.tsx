@@ -28,6 +28,7 @@ export default async function MainPage() {
         <nav aria-label="Administrator workspace" style={{ display: 'flex', flexWrap: 'wrap', gap: 16, margin: '22px 0' }}>
           <a href="/settings" style={{ color: '#93c5fd' }}>Admin settings · database credentials →</a>
           <a href="/discovery" style={{ color: '#93c5fd' }}>Discovery &amp; Serper configuration →</a>
+          <a href="/senders" style={{ color: '#93c5fd' }}>Campaign Operations · Sender management →</a>
         </nav>
       )}
       <form action="/api/auth/logout" method="post"><button style={{ padding: '10px 16px', border: 0, borderRadius: 6, background: '#374151', color: 'white' }}>Sign out</button></form>
