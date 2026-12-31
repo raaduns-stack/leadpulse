@@ -28,7 +28,7 @@ services:
     networks: [leadpulse_enrichment]
     mem_limit: 1536m
   reacher:
-    image: reacherhq/check-if-email-exists:latest
+    image: reacherhq/backend:latest
     container_name: leadpulse-reacher
     restart: unless-stopped
     ports:
