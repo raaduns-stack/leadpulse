@@ -11,7 +11,9 @@ test('OIDC signs RS256 ID tokens and verifies issuer and audience', () => {
   const token = oidc.signJwt({ iss: oidc.ISSUER, sub: '1', aud: oidc.CLIENT_ID, iat: now, exp: now + 60, email: 'admin@example.test' });
   assert.equal(oidc.verifyJwt(token, oidc.CLIENT_ID)?.sub, '1');
   assert.equal(oidc.verifyJwt(token, 'other-client'), null);
-  assert.equal(oidc.verifyJwt(token.slice(0, -1) + 'x', oidc.CLIENT_ID), null);
+  const [header, payload, signature] = token.split('.');
+  const tampered = `${header}.${payload}.${(signature[0] === 'A' ? 'B' : 'A')}${signature.slice(1)}`;
+  assert.equal(oidc.verifyJwt(tampered, oidc.CLIENT_ID), null);
 });
 
 test('OIDC publishes a matching RSA signing key in JWKS', () => {
