@@ -8,7 +8,7 @@ Updated with each implementation PR. Statuses require evidence; code presence al
 | 2 | Record-driven discovery, claims/leases, suppression, website-first seeds, query rules and fallback | PASSED | Gate 2 implementation and fallback PRs merged, including PR #41; production schema deployed |
 | 3 | Crawling, document extraction and SSRF guard | PASSED — deployed | PR #80 merged and production release deployed; migration 013 and Crawlee daemon active |
 | 4 | Scrubbing, verification and SearXNG/smolagents enrichment | PASSED — deployed | PR #47 merged with production fixes PRs #49–#61 |
-| 5 | Lead filtering, export, suppression and campaign sync | IN PROGRESS | Gate 5 implementation PR; migration 014, Leads Explorer, CSV export, suppression audit and Listmonk sync. Live push awaits an active destination list |
+| 5 | Lead filtering, export, suppression and campaign sync | IMPLEMENTED — deployed; live destination-dependent | PR #82 merged; authenticated Leads Explorer, status/keyword filtering, valid/enriched CSV export, transactional POPIA suppression, suppression audit, worker-proof suppressed status, and idempotent selected-list Listmonk sync implemented. Migration 014 is applied and migration integrity reports no pending migrations. Listmonk currently has no active destination list, so live segment delivery awaits an active list; no default list is invented or created. |
 | 6 | Multi-sender dispatch and feedback | PASSED — deployed | PR #63 merged; sender relay and feedback loop deployed |
 | 7 | Crash recovery and duplicate-send prevention | NOT STARTED | Acceptance and production restore proof remain outstanding |
 
