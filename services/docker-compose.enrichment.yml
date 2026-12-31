@@ -14,7 +14,7 @@ services:
     mem_limit: 1g
   smolagents-enrich:
     build:
-      context: ./services/smolagents-enrich
+      context: ./smolagents-enrich
     container_name: leadpulse-smolagents-enrich
     restart: unless-stopped
     ports:
