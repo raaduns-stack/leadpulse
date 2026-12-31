@@ -1,6 +1,6 @@
 -- Gate 4: dynamic scrubbing, verification and enrichment controls.
 ALTER TABLE system_settings
-  ADD COLUMN IF NOT EXISTS filter_role_based_emails BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS filter_role_based_emails BOOLEAN NOT NULL DEFAULT TRUE,
   ADD COLUMN IF NOT EXISTS reacher_enabled BOOLEAN NOT NULL DEFAULT TRUE,
   ADD COLUMN IF NOT EXISTS reacher_endpoint_url TEXT NOT NULL DEFAULT 'http://127.0.0.1:8085/v0/check_email',
   ADD COLUMN IF NOT EXISTS enrichment_provider VARCHAR(32) NOT NULL DEFAULT 'searxng_smolagents'

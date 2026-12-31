@@ -8,7 +8,7 @@ type Form = {
   enrichment_daily_request_cap:number;enrichment_searxng_engines:string;enrichment_retry_limit:number;
   enrichment_timeout_seconds:number;proxy_urls:string;
 };
-const defaults:Form={filter_role_based_emails:false,reacher_enabled:true,reacher_endpoint_url:'http://127.0.0.1:8085/v0/check_email',
+const defaults:Form={filter_role_based_emails:true,reacher_enabled:true,reacher_endpoint_url:'http://127.0.0.1:8085/v0/check_email',
   enrichment_provider:'searxng_smolagents',searxng_endpoint_url:'http://searxng:8080/search?format=json',
   smolagents_endpoint_url:'http://127.0.0.1:8090/enrich',enrichment_concurrency:2,enrichment_min_delay_seconds:2,
   enrichment_max_jitter_seconds:5,enrichment_daily_request_cap:5000,enrichment_searxng_engines:'google,bing,duckduckgo',
