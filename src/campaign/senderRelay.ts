@@ -107,7 +107,7 @@ export async function dispatchMessage(pool: Pool, reservation: SenderReservation
       const nodemailer = await import('nodemailer');
       const smtp = nodemailer.createTransport({ host: reservation.smtpHost, port: reservation.smtpPort, secure: reservation.smtpSecure, auth: { user: reservation.smtpUser, pass: reservation.smtpPassword }, connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 30_000 });
       transport = smtp;
-      const info = await smtp.sendMail({ from: `\"${reservation.senderName}\" <${reservation.senderEmail}>`, to: message.to, replyTo: message.replyTo || reservation.senderEmail, subject: message.subject, text: message.text, html: message.html });
+      const info = await smtp.sendMail({ from: `\"${reservation.senderName}\" <${reservation.senderEmail}>`, to: message.to, replyTo: message.replyTo || reservation.replyToEmail || reservation.senderEmail, subject: message.subject, text: message.text, html: message.html });
       providerMessageId = info.messageId ?? null;
     }
     await client.query('BEGIN');
