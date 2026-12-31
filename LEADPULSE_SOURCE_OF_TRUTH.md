@@ -32,7 +32,7 @@ The public entry point uses subdomain routing on the CTO-approved domain `leadsp
 - `https://leadspulse.uk/` — branded landing page and LeadPulse main dashboard (discovery, operations, leads, and settings).
 - `https://campaigns.leadspulse.uk/` — campaign centre (Listmonk-based campaign UI), protected via Nginx `auth_request` and shared `HttpOnly`, `Secure` session cookie scoped to `Domain=.leadspulse.uk`.
 
-Earlier subdomain placeholders (`leads.yourdomain.com`, `campaigns.yourdomain.com`, `*.yourdomain.com`, `Domain=.yourdomain.com`), the superseded `leadspulse.uk` spelling, and the earlier `/campaigns` path-prefix draft are **superseded** by this routing contract.
+Earlier subdomain placeholders (`leads.yourdomain.com`, `campaigns.yourdomain.com`, `*.yourdomain.com`, `Domain=.yourdomain.com`) and the earlier `/campaigns` path-prefix draft are **superseded** by this routing contract.
 
 ## 4. Target architecture
 
