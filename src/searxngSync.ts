@@ -24,7 +24,9 @@ export async function syncSearxngConfig(pool: Pool): Promise<{ written: boolean;
     'use_default_settings: true',
     'server:',
     `  secret_key: ${yamlString(process.env.SEARXNG_SECRET_KEY ?? (() => { throw new Error('SEARXNG_SECRET_KEY is required'); })())}`,
-    '  limiter: true',
+    // SearXNG is bound to loopback and consumed only by the private enrichment sidecar.
+    // Its limiter requires a Valkey service, which is intentionally not part of this stack.
+    '  limiter: false',
     '  image_proxy: false',
     'search:',
     '  safe_search: 1',
