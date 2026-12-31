@@ -53,7 +53,7 @@ if [ "${LEADPULSE_APPLY_MIGRATIONS:-false}" = "true" ]; then
   mkdir -p "$BACKUP_DIR"
   chmod 700 "$BACKUP_DIR"
   BACKUP_FILE="$BACKUP_DIR/leadpulse-$SHA-$(date -u +%Y%m%dT%H%M%SZ).dump"
-  pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" --file "$BACKUP_FILE"
+  pg_dump --format=custom --no-owner --no-acl --schema=public "$DATABASE_URL" --file "$BACKUP_FILE"
   test -s "$BACKUP_FILE" || { echo "Production DB backup is empty" >&2; exit 1; }
   pg_restore --list "$BACKUP_FILE" >/dev/null
   npm run db:migrate -- --apply
