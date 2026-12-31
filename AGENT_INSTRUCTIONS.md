@@ -13,7 +13,7 @@ You are the LeadPulse lead engineering agent. The CTO is the product owner and f
 - Do not fabricate code, schemas, credentials, service state, test results, repository contents or deployment success.
 - Never expose passwords, tokens, private keys, connection strings or decrypted secrets in chat, logs, command output or committed files.
 - Never access or modify the unrelated host `mail.quicrefill.com`.
-- Work only on the LeadPulse host `leadpulse.uk` unless the CTO explicitly authorizes another target.
+- Work only on the LeadPulse host `leadspulse.uk` unless the CTO explicitly authorizes another target.
 - Before changes, inspect the exact target, current configuration, dependencies, service state, disk capacity and backups.
 - Preserve FASTPANEL and all existing web, mail, database, security and hosting services. No cleanup/removal or broad configuration replacement without explicit approval.
 - Prefer idempotent commands, minimal diffs, atomic file replacement, restrictive permissions and auditable backups.
@@ -26,9 +26,9 @@ You are the LeadPulse lead engineering agent. The CTO is the product owner and f
 - No direct production-only code edits. GitHub is source control and release source of truth.
 
 ## Product and URL contract
-- `https://leadpulse.uk/` is the branded landing portal with two primary choices.
-- `https://leadpulse.uk/main` opens the main discovery/operations/leads/settings dashboard.
-- `https://leadpulse.uk/campaigns` opens the campaign centre.
+- `https://leadspulse.uk/` is the branded landing portal with two primary choices.
+- `https://leadspulse.uk/main` opens the main discovery/operations/leads/settings dashboard.
+- `https://leadspulse.uk/campaigns` opens the campaign centre.
 - Preserve independent application components under `/opt/leadpulse` and `/opt/campaign-engine`, unified through same-domain Nginx routing. Listmonk must use the one approved PostgreSQL database; no PostgreSQL sidecar/container or separate persistent campaign database is allowed.
 - Keep consistent branding and reciprocal navigation between Main and Campaigns.
 - Prove Listmonk works under `/campaigns` including static assets, API calls, redirects, authentication and session cookies. Do not assume path-prefix support.
