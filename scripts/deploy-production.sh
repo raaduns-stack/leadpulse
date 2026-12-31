@@ -46,7 +46,7 @@ if [ "${LEADPULSE_APPLY_MIGRATIONS:-false}" = "true" ]; then
   command -v pg_dump >/dev/null
   command -v pg_restore >/dev/null
   ENV_FILE="$ROOT/.env"
-  DATABASE_URL="$(node -e 'const fs=require("fs");const line=fs.readFileSync(process.argv[1],"utf8").split(/\r?\n/).find(x=>x.startsWith("DATABASE_URL="));if(!line)process.exit(2);let v=line.slice("DATABASE_URL=".length).trim();if((v.startsWith('"')&&v.endsWith('"'))||(v.charCodeAt(0)===39&&v.charCodeAt(v.length-1)===39))v=v.slice(1,-1);process.stdout.write(v)' "$ENV_FILE")"
+  DATABASE_URL="$(node -e 'const fs=require("fs");const line=fs.readFileSync(process.argv[1],"utf8").split(/\r?\n/).find(x=>x.startsWith("DATABASE_URL="));if(!line)process.exit(2);let v=line.slice("DATABASE_URL=".length).trim();if((v.charCodeAt(0)===34&&v.charCodeAt(v.length-1)===34)||(v.charCodeAt(0)===39&&v.charCodeAt(v.length-1)===39))v=v.slice(1,-1);process.stdout.write(v)' "$ENV_FILE")"
   export DATABASE_URL
   if [ -z "$DATABASE_URL" ]; then echo "DATABASE_URL missing from production environment" >&2; exit 1; fi
   BACKUP_DIR="$ROOT/backups"
@@ -83,6 +83,7 @@ done
 ln -sfn "$RELEASE" "$ROOT/current.next"
 mv -Tf "$ROOT/current.next" "$CURRENT"
 
+pm2 delete crawleforge-daemon >/dev/null 2>&1 || true
 pm2 startOrReload "$CURRENT/ecosystem.config.js" --update-env
 for attempt in $(seq 1 30); do
   if curl --fail --silent http://127.0.0.1:3000/api/health >/dev/null; then
