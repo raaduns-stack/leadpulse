@@ -31,6 +31,7 @@ export async function syncSearxngConfig(pool: Pool): Promise<{ written: boolean;
     'search:',
     '  safe_search: 1',
     '  autocomplete: ""',
+    '  formats: [html, json]',
     'outgoing:',
     `  request_timeout: ${Number(row.enrichment_timeout_seconds)}.0`,
     `  retries: ${Number(row.enrichment_retry_limit)}`,
