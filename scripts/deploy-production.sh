@@ -19,8 +19,6 @@ command -v node >/dev/null
 command -v npm >/dev/null
 command -v pm2 >/dev/null
 command -v curl >/dev/null
-command -v pg_dump >/dev/null
-command -v pg_restore >/dev/null
 
 if [ -L "$CURRENT" ]; then PREVIOUS="$(readlink -f "$CURRENT")"; fi
 
@@ -43,26 +41,33 @@ cd "$RELEASE"
 npm ci
 npm run build
 
-# Apply only versioned pending migrations after a verified production backup.
-ENV_FILE="$ROOT/.env"
-DATABASE_URL="$(node -e 'const fs=require("fs");const line=fs.readFileSync(process.argv[1],"utf8").split(/\r?\n/).find(x=>x.startsWith("DATABASE_URL="));if(!line)process.exit(2);let v=line.slice("DATABASE_URL=".length).trim();if((v.startsWith("\"")&&v.endsWith("\""))||(v.charCodeAt(0)===39&&v.charCodeAt(v.length-1)===39))v=v.slice(1,-1);process.stdout.write(v)' "$ENV_FILE")"
-export DATABASE_URL
+# Production migrations remain disabled unless explicitly authorized for this deployment.
+if [ "${LEADPULSE_APPLY_MIGRATIONS:-false}" = "true" ]; then
+  command -v pg_dump >/dev/null
+  command -v pg_restore >/dev/null
+  ENV_FILE="$ROOT/.env"
+  DATABASE_URL="$(node -e 'const fs=require("fs");const line=fs.readFileSync(process.argv[1],"utf8").split(/\r?\n/).find(x=>x.startsWith("DATABASE_URL="));if(!line)process.exit(2);let v=line.slice("DATABASE_URL=".length).trim();if((v.startsWith("\\"")&&v.endsWith("\\""))||(v.charCodeAt(0)===39&&v.charCodeAt(v.length-1)===39))v=v.slice(1,-1);process.stdout.write(v)' "$ENV_FILE")"
+  export DATABASE_URL
+  if [ -z "$DATABASE_URL" ]; then echo "DATABASE_URL missing from production environment" >&2; exit 1; fi
+  BACKUP_DIR="$ROOT/backups"
+  mkdir -p "$BACKUP_DIR"
+  chmod 700 "$BACKUP_DIR"
+  BACKUP_FILE="$BACKUP_DIR/leadpulse-$SHA-$(date -u +%Y%m%dT%H%M%SZ).dump"
+  pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" --file "$BACKUP_FILE"
+  test -s "$BACKUP_FILE" || { echo "Production DB backup is empty" >&2; exit 1; }
+  pg_restore --list "$BACKUP_FILE" >/dev/null
+  npm run db:migrate -- --apply
+  npm run db:migrate -- --check
+  chmod 600 "$BACKUP_FILE"
+  unset DATABASE_URL
+else
+  echo "Production DB backup and migration application skipped; LEADPULSE_APPLY_MIGRATIONS is not true"
+fi
 
-if [ -z "$DATABASE_URL" ]; then echo "DATABASE_URL missing from production environment" >&2; exit 1; fi
-BACKUP_DIR="$ROOT/backups"
-mkdir -p "$BACKUP_DIR"
-chmod 700 "$BACKUP_DIR"
-BACKUP_FILE="$BACKUP_DIR/leadpulse-$SHA-$(date -u +%Y%m%dT%H%M%SZ).dump"
-pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" --file "$BACKUP_FILE"
-test -s "$BACKUP_FILE" || { echo "Production DB backup is empty" >&2; exit 1; }
-pg_restore --list "$BACKUP_FILE" >/dev/null
-npm run db:migrate -- --apply
-npm run db:migrate -- --check
-chmod 600 "$BACKUP_FILE"
 # Generate SearXNG settings from encrypted production admin settings, then start
 # only the private Gate 4 sidecars before enabling the worker process.
 LEADPULSE_ENRICHMENT_COMPOSE_FILE="$RELEASE/services/docker-compose.enrichment.yml" \
-  node --env-file="$ENV_FILE" --experimental-strip-types scripts/sync-enrichment.ts
+  node --env-file="$ROOT/.env" --experimental-strip-types scripts/sync-enrichment.ts
 LEADPULSE_ENRICHMENT_COMPOSE_FILE="$RELEASE/services/docker-compose.enrichment.yml" \
   docker compose -f "$RELEASE/services/docker-compose.enrichment.yml" up -d --build
 for attempt in $(seq 1 90); do
@@ -74,8 +79,6 @@ for attempt in $(seq 1 90); do
   if [ "$attempt" -eq 90 ]; then echo "Gate 4 sidecar health check failed" >&2; exit 1; fi
   sleep 2
 done
-# Do not leak the DB URL to PM2 or subsequent deployment commands.
-unset DATABASE_URL
 
 ln -sfn "$RELEASE" "$ROOT/current.next"
 mv -Tf "$ROOT/current.next" "$CURRENT"
