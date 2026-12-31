@@ -6,7 +6,7 @@ import { WorkerPool } from './workerPool.ts';
 export type DocumentKind = 'pdf' | 'xls' | 'xlsx' | 'csv';
 export interface DocumentResult { rows: string[][]; pages?: number }
 const MAX_BYTES = 15 * 1024 * 1024;
-const size = Math.max(1, Math.min(2, availableParallelism() - 1));
+const size = Math.max(1, Math.min(3, availableParallelism() - 1));
 let pool: WorkerPool<{ kind: DocumentKind; data: ArrayBuffer }, DocumentResult> | undefined;
 
 function getPool() {
