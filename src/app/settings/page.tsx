@@ -4,6 +4,7 @@ import { createDatabasePool } from '../../db';
 import { authenticateRequest } from '../../auth';
 import LlmSettingsForm from './llm-settings-form';
 import SourceConnectorForm from './source-connector-form';
+import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +24,7 @@ export default async function SettingsPage() {
       <p style={{ color: '#9ca3af', marginBottom: 28 }}>Runtime configuration. Credentials are encrypted at rest and never returned to the browser.</p>
       <LlmSettingsForm />
       <SourceConnectorForm />
+      <p style={{ marginTop: 20 }}><Link href="/discovery" style={{ color: "#93c5fd" }}>Open Record Discovery &amp; Serper Rules →</Link></p>
       <p style={{ marginTop: 28 }}><a href="/main" style={{ color: '#93c5fd' }}>Back to dashboard</a></p>
     </main>
   );

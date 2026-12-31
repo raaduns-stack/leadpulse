@@ -49,4 +49,3 @@ jobs:
           echo "DATABASE_URL=postgresql://leadpulse_ci:ci-only-temporary-password@localhost:5432/leadpulse_retro_ci" >> "$GITHUB_ENV"
           npm run db:migrate -- --apply
           npm run db:migrate -- --check
-
