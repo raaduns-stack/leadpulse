@@ -15,8 +15,9 @@ export async function POST(request: NextRequest) {
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     if (user.role !== 'admin') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     const body = await request.json() as { senderId?: number; recipient?: string };
-    if (!Number.isSafeInteger(body.senderId) || Number(body.senderId) < 1 || typeof body.recipient !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.recipient)) return NextResponse.json({ error: 'Valid sender and test recipient are required' }, { status: 400 });
-    reservation = await reserveSender(pool, body.recipient, `test-${randomUUID()}`, null, Number(body.senderId));
+    const senderId = typeof body.senderId === 'string' && /^\\d+$/.test(body.senderId) ? Number(body.senderId) : body.senderId;
+    if (typeof senderId !== 'number' || !Number.isSafeInteger(senderId) || senderId < 1 || typeof body.recipient !== 'string' || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(body.recipient.trim())) return NextResponse.json({ error: 'Valid sender and test recipient are required' }, { status: 400 });
+    reservation = await reserveSender(pool, body.recipient.trim(), `test-${randomUUID()}`, null, senderId);
     if (!reservation) return NextResponse.json({ error: 'Sender is suppressed, inactive, over quota or cooling down' }, { status: 409 });
     const messageId = await dispatchMessage(pool, reservation, { to: body.recipient, subject: 'LeadPulse sender connection test', text: 'This is a test message from your LeadPulse sender configuration.' });
     return NextResponse.json({ success: true, messageId });
