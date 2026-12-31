@@ -62,7 +62,7 @@ function doPost(e) {
         <div className="form-actions"><button disabled={busy} className="button primary" type="submit">{busy?'Saving…':'Save sender'}</button></div>
       </form>
     </section>
-    <style jsx>{`
+    <style>{`
       .senders-page{max-width:1120px;margin:0 auto;padding:40px 28px 72px;color:#e5eaf3}
       .page-header{display:flex;flex-direction:column;gap:28px;margin-bottom:30px}.back-link{color:#a5b4fc;text-decoration:none;font-size:14px}.back-link:hover{text-decoration:underline}
       .eyebrow{font-size:11px;letter-spacing:.14em;font-weight:700;color:#8ea2c6;margin:0 0 8px}.page-header h1{font-size:clamp(30px,4vw,42px);line-height:1.12;margin:0;font-weight:750;letter-spacing:-.035em}.intro{color:#a9b6ca;margin:10px 0 0;font-size:15px;line-height:1.6}
