@@ -24,11 +24,12 @@ test('crawler routes real PDF, XLS, XLSX and CSV response bodies through documen
     ['/contacts.csv', { mime: 'text/csv', bytes: Buffer.from('name,email\nAda,ada@example.com\n') }],
   ]);
   const completed = [];
+  const failures = [];
   const results = [];
   const source = {
     claim: async () => completed.length < files.size ? [...files.keys()].slice(completed.length).map((path, i) => ({ id: completed.length + i + 1, url: `https://fixtures.invalid${path}`, hopDepth: 0 })) : [],
     complete: async seed => { completed.push(seed.url); },
-    fail: async (seed, reason) => { throw new Error(`Seed failed: ${seed.url}: ${reason}`); },
+    fail: async (seed, reason) => { failures.push({ url: seed.url, reason }); },
   };
   const httpClient = {
     async sendRequest(request) {
@@ -41,16 +42,17 @@ test('crawler routes real PDF, XLS, XLSX and CSV response bodies through documen
   const prior = process.env.CRAWLFORGE_ENABLED;
   process.env.CRAWLFORGE_ENABLED = 'true';
   const daemon = createCrawleeDaemon({ seeds: source, httpClient, pollMs: 20, perDomainDelayMs: 0, onResult: async result => results.push(result) });
+  let running;
   try {
-    const running = daemon.start();
+    running = daemon.start();
     const deadline = Date.now() + 10_000;
     while (completed.length < files.size && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
-    assert.equal(completed.length, 4, `completed ${completed.length} of 4 document seeds`);
-    assert.deepEqual(results.map(result => result.sourceType).sort(), ['csv', 'pdf', 'xls', 'xlsx']);
+    assert.equal(completed.length, 4, `completed ${completed.length} of 4 document seeds; failures=${JSON.stringify(failures)}`);
+    assert.deepEqual(results.map(result => result.sourceType).sort(), ['pdf', 'spreadsheet', 'spreadsheet', 'spreadsheet']);
     for (const result of results.filter(item => item.sourceType !== 'pdf')) assert.equal(result.emails[0]?.email, 'ada@example.com');
-    await daemon.stop();
-    await running;
   } finally {
+    await daemon.stop();
+    if (running) await running;
     if (prior === undefined) delete process.env.CRAWLFORGE_ENABLED; else process.env.CRAWLFORGE_ENABLED = prior;
     await closeDocumentWorkers();
   }

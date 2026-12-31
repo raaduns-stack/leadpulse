@@ -11,8 +11,8 @@ test('controlled crawl extracts HTML emails and persists them idempotently in Po
   const db = new pg.Client({ connectionString: process.env.DATABASE_URL, application_name: 'leadpulse-gate3-e2e-test' });
   await db.connect();
   t.after(() => db.end());
-  await db.query(`CREATE TEMP TABLE seed_urls (id BIGINT PRIMARY KEY, url TEXT NOT NULL, hop_depth SMALLINT NOT NULL, source_client_id BIGINT, campaign_id BIGINT, keyword VARCHAR(255), status VARCHAR(30) NOT NULL, retry_count INT NOT NULL DEFAULT 0, max_retries INT NOT NULL DEFAULT 3, queued_at TIMESTAMPTZ, lease_expires_at TIMESTAMPTZ, completed_at TIMESTAMPTZ, last_error TEXT) ON COMMIT PRESERVE ROWS`);
-  await db.query(`CREATE TEMP TABLE extracted_emails (email TEXT NOT NULL, domain TEXT NOT NULL, source_client_id BIGINT, campaign_id BIGINT, keyword TEXT, source_url TEXT, source_type TEXT, status TEXT NOT NULL DEFAULT 'pending', UNIQUE(email, domain)) ON COMMIT PRESERVE ROWS`);
+  await db.query(`CREATE TEMP TABLE seed_urls (id BIGINT PRIMARY KEY, url TEXT NOT NULL, hop_depth SMALLINT NOT NULL, source_client_id BIGINT, campaign_id BIGINT, keyword VARCHAR(255), discovery_source VARCHAR(30) NOT NULL DEFAULT 'record_queue', discovered_from TEXT, status VARCHAR(30) NOT NULL, retry_count INT NOT NULL DEFAULT 0, max_retries INT NOT NULL DEFAULT 3, queued_at TIMESTAMPTZ, lease_expires_at TIMESTAMPTZ, completed_at TIMESTAMPTZ, last_error TEXT) ON COMMIT PRESERVE ROWS`);
+  await db.query(`CREATE TEMP TABLE extracted_emails (email TEXT NOT NULL, domain TEXT NOT NULL, source_client_id BIGINT, campaign_id BIGINT, keyword TEXT, source_url TEXT, source_type TEXT, status TEXT NOT NULL DEFAULT 'pending', UNIQUE(email)) ON COMMIT PRESERVE ROWS`);
   const server = http.createServer((req, res) => {
     if (req.url === '/robots.txt') { res.writeHead(404); res.end(); return; }
     if (req.url === '/') {
@@ -57,7 +57,7 @@ test('controlled crawl extracts HTML emails and persists them idempotently in Po
   const resultSink = async result => {
     for (const item of result.emails) {
       const domain = item.email.slice(item.email.lastIndexOf('@') + 1).toLowerCase();
-      await db.query(`INSERT INTO extracted_emails (email,domain,source_client_id,campaign_id,keyword,source_url,source_type,status) VALUES ($1,$2,$3,$4,$5,$6,'html','pending') ON CONFLICT (email,domain) DO NOTHING`, [item.email, domain, result.sourceClientId ?? null, result.campaignId ?? null, result.keyword ?? null, result.url]);
+      await db.query(`INSERT INTO extracted_emails (email,domain,source_client_id,campaign_id,keyword,source_url,source_type,status) VALUES ($1,$2,$3,$4,$5,$6,'html','pending') ON CONFLICT (email) DO NOTHING`, [item.email, domain, result.sourceClientId ?? null, result.campaignId ?? null, result.keyword ?? null, result.url]);
       persistedCount += 1;
     }
   };
