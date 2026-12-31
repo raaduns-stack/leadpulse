@@ -8,12 +8,13 @@
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
     "build": "next build",
-    "start": "next start -H 127.0.0.1",
+    "start": "next start -H 127.0.0.1 -p 3000",
     "test": "node --experimental-strip-types --test test/unit/*.test.mjs",
     "test:integration": "node --experimental-strip-types --test --test-concurrency=1 test/integration/*.test.mjs",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node scripts/migrate.mjs",
-    "enrich-worker": "node --env-file=/opt/leadpulse/.env --experimental-strip-types src/workers/enrichWorker.ts"
+    "enrich-worker": "node --env-file=/opt/leadpulse/.env --experimental-strip-types src/workers/enrichWorker.ts",
+    "discovery-worker": "node --env-file=/opt/leadpulse/.env --experimental-strip-types src/workers/discovery-worker.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
