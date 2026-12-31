@@ -5,7 +5,7 @@ import { decryptSecret } from '../security.ts';
 export type ProviderType = 'custom_smtp' | 'google_apps_script';
 export interface SenderReservation {
   id: string; idempotencyKey: string; senderId: string; providerType: ProviderType;
-  senderName: string; senderEmail: string; smtpHost: string | null; smtpPort: number;
+  senderName: string; senderEmail: string; replyToEmail: string | null; smtpHost: string | null; smtpPort: number;
   smtpSecure: boolean; smtpUser: string | null; smtpPassword: string | null;
   appsScriptUrl: string | null; appsScriptSecret: string | null; campaignId: number | null;
 }
@@ -48,7 +48,7 @@ export async function reserveSender(pool: Pool, recipient: string, idempotencyKe
       }
       await client.query('UPDATE campaign_senders SET last_reserved_at=NOW(),updated_at=NOW() WHERE id=$1',[s.id]);
       await client.query('COMMIT');
-      return { id,idempotencyKey,senderId:String(s.id),providerType:s.provider_type,senderName:s.sender_name,senderEmail:s.sender_email,
+      return { id,idempotencyKey,senderId:String(s.id),providerType:s.provider_type,senderName:s.sender_name,senderEmail:s.sender_email,replyToEmail:s.reply_to_email ?? null,
         smtpHost:s.smtp_host,smtpPort:s.smtp_port,smtpSecure:s.smtp_secure,smtpUser:s.smtp_user,
         smtpPassword:s.smtp_pass_enc?decryptSecret(s.smtp_pass_enc):null,
         appsScriptUrl:s.apps_script_url_enc?decryptSecret(s.apps_script_url_enc):null,
@@ -97,7 +97,7 @@ export async function dispatchMessage(pool: Pool, reservation: SenderReservation
     let providerMessageId: string | null = null;
     if (reservation.providerType === 'google_apps_script') {
       if (!reservation.appsScriptUrl || !reservation.appsScriptSecret) throw new Error('Apps Script sender is not configured');
-      const response = await fetch(reservation.appsScriptUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ secret: reservation.appsScriptSecret, to: message.to, subject: message.subject, text: message.text, html: message.html, senderName: reservation.senderName, replyTo: message.replyTo || reservation.senderEmail }), signal: AbortSignal.timeout(30_000) });
+      const response = await fetch(reservation.appsScriptUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ secret: reservation.appsScriptSecret, to: message.to, subject: message.subject, text: message.text, html: message.html, senderName: reservation.senderName, replyTo: message.replyTo || reservation.replyToEmail || reservation.senderEmail }), signal: AbortSignal.timeout(30_000) });
       if (!response.ok) throw new Error(`Apps Script dispatch failed with HTTP ${response.status}`);
       const body = await response.json().catch(() => ({})) as { status?: string; messageId?: string };
       if (body.status && body.status.toLowerCase() !== 'success') throw new Error('Apps Script rejected dispatch');
