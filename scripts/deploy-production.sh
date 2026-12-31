@@ -66,7 +66,7 @@ LEADPULSE_ENRICHMENT_COMPOSE_FILE="$RELEASE/services/docker-compose.enrichment.y
 LEADPULSE_ENRICHMENT_COMPOSE_FILE="$RELEASE/services/docker-compose.enrichment.yml" \
   docker compose -f "$RELEASE/services/docker-compose.enrichment.yml" up -d --build
 for attempt in $(seq 1 90); do
-  if curl --fail --silent 'http://127.0.0.1:8080/search?q=leadpulse&format=json' >/dev/null \
+  if curl --fail --silent 'http://127.0.0.1:8080/healthz' >/dev/null \
     && curl --fail --silent http://127.0.0.1:8090/health >/dev/null \
     && docker inspect --format '{{.State.Running}}' leadpulse-reacher 2>/dev/null | grep -qx true; then
     break
