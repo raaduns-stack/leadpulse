@@ -21,7 +21,9 @@ export default function LoginPage() {
         body: JSON.stringify({ email, password }),
       });
       if (!response.ok) throw new Error(response.status === 401 ? 'Invalid email or password' : 'Authentication service unavailable');
-      router.replace('/main');
+      const requested = new URLSearchParams(window.location.search).get('next') || '/main';
+      const destination = requested.startsWith('/oidc/authorize?') ? requested : '/main';
+      router.replace(destination);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to sign in');
     } finally {
