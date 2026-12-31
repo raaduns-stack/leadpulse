@@ -16,21 +16,33 @@
     "enrich-worker": "node --env-file=/opt/leadpulse/.env --experimental-strip-types src/workers/enrichWorker.ts",
     "discovery-worker": "node --env-file=/opt/leadpulse/.env --experimental-strip-types src/workers/discovery-worker.ts",
     "sender-relay": "node --env-file=/opt/leadpulse/.env --experimental-strip-types src/campaign/relayServer.ts",
-    "reply-poller": "node --env-file=/opt/leadpulse/.env --experimental-strip-types src/campaign/replyPoller.ts"
+    "reply-poller": "node --env-file=/opt/leadpulse/.env --experimental-strip-types src/campaign/replyPoller.ts",
+    "crawler": "node --env-file=/opt/leadpulse/.env --experimental-strip-types src/crawler/daemonEntry.ts",
+    "import:remote-clients": "node --env-file=/opt/leadpulse/.env --experimental-strip-types src/importer/dailyRemoteClientImport.ts",
+    "queue:remote-client-seeds": "node --env-file=/opt/leadpulse/.env --experimental-strip-types src/importer/queueRemoteClientSeeds.ts"
   },
   "dependencies": {
+    "@crawlee/http-client": "^4.0.2",
+    "@crawlee/types": "^4.0.2",
     "bcryptjs": "^3.0.2",
+    "cheerio": "^1.2.0",
+    "crawlee": "^4.0.2",
+    "csv-parse": "^7.0.3",
     "email-addresses": "^5.0.0",
     "imapflow": "^1.7.8",
+    "ipaddr.js": "^2.5.0",
     "mailchecker": "^6.0.21",
     "mailparser": "^3.15.17",
     "mysql2": "^3.15.3",
     "next": "^15.5.9",
     "nodemailer": "^7.0.13",
+    "pdfjs-dist": "^6.5.438",
     "pg": "^8.16.3",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
-    "smtp-server": "^3.23.5"
+    "smtp-server": "^3.23.5",
+    "undici": "^8.14.1",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@types/mailparser": "^3.9.0",

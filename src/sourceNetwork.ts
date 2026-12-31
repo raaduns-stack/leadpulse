@@ -2,6 +2,7 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 
 export type PinnedDatabaseHost = { address: string; family: 4 | 6; servername: string };
+export type SourceDnsResolver = (hostname: string, options: { all: true; verbatim: true }) => Promise<Array<{ address: string; family: number }>>;
 
 function ipv4Public(address: string): boolean {
   const [a, b, c] = address.split('.').map(Number);
@@ -35,18 +36,19 @@ export function isPublicDatabaseAddress(address: string): boolean {
   return family === 4 ? ipv4Public(address) : family === 6 ? ipv6Public(address) : false;
 }
 
-/** Resolve once, reject mixed/private answers, and pin the connection to one vetted IP. */
-export async function resolvePublicDatabaseHost(host: string): Promise<PinnedDatabaseHost> {
-  const hostname = host.trim().replace(/^\[|\]$/g, '');
+/** Resolve afresh, apply the source-connector exact host/IP allowlist, and pin one vetted address. */
+export async function resolvePublicDatabaseHost(host: string, resolver: SourceDnsResolver = lookup): Promise<PinnedDatabaseHost> {
+  const hostname = host.trim().replace(/^\[|\]$/g, '').toLowerCase().replace(/\.$/, '');
   if (!hostname || hostname.length > 255 || /[\s/\\]/.test(hostname)) throw new Error('Invalid source database hostname');
   const literalFamily = isIP(hostname);
   const addresses = literalFamily
     ? [{ address: hostname, family: literalFamily }]
-    : await lookup(hostname, { all: true, verbatim: true });
-  const privateAllowlist = (process.env.SOURCE_DB_ALLOWED_PRIVATE_HOSTS || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean);
-  const explicitlyAllowedPrivateHost = privateAllowlist.includes(hostname.toLowerCase());
-  if (!addresses.length || addresses.some(item => !isPublicDatabaseAddress(item.address)) && !explicitlyAllowedPrivateHost) {
-    throw new Error('Source database host must resolve exclusively to public IP addresses');
+    : await resolver(hostname, { all: true, verbatim: true });
+  const allowlist = new Set((process.env.SOURCE_DB_ALLOWED_PRIVATE_HOSTS ?? '')
+    .split(',').map(value => value.trim().toLowerCase()).filter(Boolean));
+  const hostAllowed = allowlist.has(hostname);
+  if (!addresses.length || addresses.some(item => !isPublicDatabaseAddress(item.address) && !hostAllowed && !allowlist.has(item.address.toLowerCase()))) {
+    throw new Error('Source database host must resolve exclusively to public IP addresses or explicitly allowlisted private IP addresses');
   }
   const selected = addresses[0];
   return { address: selected.address, family: selected.family as 4 | 6, servername: literalFamily ? '' : hostname };
