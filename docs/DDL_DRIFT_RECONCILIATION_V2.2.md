@@ -25,4 +25,4 @@
 1. Merge **PR #18** (root authority) and **PR #20** (`docs/` sync) once CI is green.
 2. Merge **PR #16** (deterministic CI + migration runner/checksums).
 3. Rebase **PR #17** onto `main`, re-verify CI, and use it as the sole mergeable Gate 2 foundation (holding #9–#12 until accepted).
-4. Reconcile/dedupe **PR #19** and **PRs #7, #8, #13–#15** against `leadpulse.uk` / `campaigns.leadpulse.uk`, `.leadspulse.uk` cookie scope, and two-logical-DB isolation.
+4. Reconcile/dedupe **PR #19** and **PRs #7, #8, #13–#15** against `leadspulse.uk` / `campaigns.leadspulse.uk`, `.leadspulse.uk` cookie scope, and two-logical-DB isolation.

@@ -3,9 +3,9 @@
 **Authority note:** `LEADPULSE_SOURCE_OF_TRUTH.md` supersedes this document on conflicts.
 
 ## Confirmed Routing Contract
-- Primary domain: `https://leadpulse.uk` (landing & `/main` dashboard).
-- Campaign centre: `https://campaigns.leadpulse.uk` (Listmonk on `127.0.0.1:9000` behind Nginx with `auth_request`).
-- Shared cookie domain: `.leadpulse.uk`.
+- Primary domain: `https://leadspulse.uk` (landing & `/main` dashboard).
+- Campaign centre: `https://campaigns.leadspulse.uk` (Listmonk on `127.0.0.1:9000` behind Nginx with `auth_request`).
+- Shared cookie domain: `.leadspulse.uk`.
 
 ## Pipeline & Enrichment Summary
 - Read-only discovery source: `trustedg_alpha-marketing-saas.clients` with bucketed `FOR UPDATE SKIP LOCKED` leases.

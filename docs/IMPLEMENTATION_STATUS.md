@@ -24,7 +24,7 @@ Updated with each implementation PR. Statuses require evidence; code presence al
 - [x] First-admin race/lock behavior has dedicated PostgreSQL integration coverage.
 - [x] DB session revocation/expiry integration coverage passes.
 - [x] Same-origin CSRF/origin guard protects login, logout and first-admin setup; tests pass.
-- [x] Production cookie scope is `.leadpulse.uk`; session and logout cookie attributes have regression coverage.
+- [x] Production cookie scope is `.leadspulse.uk`; session and logout cookie attributes have regression coverage.
 - [x] Production deploy workflow Node version validation regex corrected and verified against Node v22.24.0.
 
 Gate 1 is passed against the scope explicitly approved by the CTO. No additional DNS, TLS, Nginx, Listmonk, infrastructure or end-to-end Campaigns criteria are recorded as Gate 1 acceptance requirements here.
