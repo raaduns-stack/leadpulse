@@ -100,9 +100,7 @@ export async function blockListmonkDomain(domain: string): Promise<void> {
     }
     page++;
   } while ((page - 1) * 100 < total && page <= 100);
-  for (let i = 0; i < ids.length; i += 10) {
-    await Promise.all(ids.slice(i, i + 10).map(id =>
-      request('/api/subscribers/' + id + '/blocklist', { method: 'PUT' }),
-    ));
+  for (let i = 0; i < ids.length; i += 100) {
+    await request('/api/subscribers/blocklist', { method: 'PUT', body: JSON.stringify({ ids: ids.slice(i, i + 100) }) });
   }
 }

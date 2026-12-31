@@ -1,0 +1,1 @@
+import {NextResponse} from 'next/server';import {publicJwk,noStore} from '../oidc';export const runtime='nodejs';export async function GET(){return NextResponse.json({keys:[publicJwk()]},{headers:noStore});}
