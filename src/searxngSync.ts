@@ -17,7 +17,9 @@ export async function syncSearxngConfig(pool: Pool): Promise<{ written: boolean;
   if (!result.rows[0]) throw new Error('Enrichment settings are not initialized');
   const row = result.rows[0] as { proxy_urls_enc: string | null; enrichment_searxng_engines: string[]; enrichment_retry_limit: number; enrichment_timeout_seconds: number };
   const proxyUrls = row.proxy_urls_enc ? JSON.parse(decryptSecret(row.proxy_urls_enc)) as string[] : [];
-  const proxies = proxyUrls.map(url => `      - ${yamlString(url)}`).join('\n');
+  const proxies = proxyUrls.length
+    ? ['  proxies:', '    all://:', ...proxyUrls.map(url => `      - ${yamlString(url)}`)]
+    : [];
   const content = [
     'use_default_settings: true',
     'server:',
@@ -30,10 +32,9 @@ export async function syncSearxngConfig(pool: Pool): Promise<{ written: boolean;
     'outgoing:',
     `  request_timeout: ${Number(row.enrichment_timeout_seconds)}.0`,
     `  retries: ${Number(row.enrichment_retry_limit)}`,
-    '  proxies:',
-    ...(proxies ? ['    all://:', proxies] : ['    all://: []']),
+    ...proxies,
     '',
-  ].join('\n');
+  ].join('\\n');
   await mkdir(dirname(SETTINGS_PATH), { recursive: true, mode: 0o750 });
   const temp = `${SETTINGS_PATH}.${process.pid}.tmp`;
   await writeFile(temp, content, { mode: 0o640 });
