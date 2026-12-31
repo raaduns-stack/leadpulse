@@ -3,7 +3,7 @@
 **Document status:** Project baseline  
 **Owner / decision authority:** CTO  
 **Engineering owner:** Lead engineer / implementation agent  
-**Production domain:** https://leadpulse.uk  
+**Production domain:** https://leadspulse.uk  
 **Production host:** 169.58.178.201 (Ubuntu 22.04.5 LTS, FASTPANEL)  
 **Last baseline audit:** 2026-12-28
 
@@ -26,9 +26,9 @@ LeadPulse is a self-hosted B2B lead discovery, crawling, extraction, scrubbing, 
 
 The public entry point is one unified LeadPulse portal on the parent domain:
 
-- `https://leadpulse.uk/` — branded landing page with exactly two primary navigation choices.
-- `https://leadpulse.uk/main` — LeadPulse main dashboard (discovery, operations, leads and settings).
-- `https://leadpulse.uk/campaigns` — campaign centre (Listmonk-based campaign UI).
+- `https://leadspulse.uk/` — branded landing page with exactly two primary navigation choices.
+- `https://leadspulse.uk/main` — LeadPulse main dashboard (discovery, operations, leads and settings).
+- `https://leadspulse.uk/campaigns` — campaign centre (Listmonk-based campaign UI).
 
 The root page is a navigation portal, not a third application. Both application areas must use consistent LeadPulse branding and navigation. The main dashboard must link to Campaigns; Campaigns must provide a clear route back to Main.
 
@@ -85,7 +85,7 @@ Expected local service ports from the specifications include dashboard 3000, Lis
 
 ## 8. Server and repository baseline (read-only audit 2026-12-28)
 
-- Hosting root: `/var/www/leadpulse_uk_usr/data/www/leadpulse.uk`.
+- Hosting root: `/var/www/leadpulse_uk_usr/data/www/leadspulse.uk`.
 - Intended application directories: `/opt/leadpulse` and `/opt/campaign-engine`.
 - Runtime verified installed: Node.js v22.24.0, Docker 29.1.3, Docker Compose v2.40.3, PM2 7.1.4.
 - PostgreSQL cluster `17/main` is online on port `5432`. Databases present: `leadpulse_uk` (owner `postgres`), `postgres`, and `template1`. The only non-system schema found in the inspected databases was `public` in `leadpulse_uk`. Login role `leadpulse_uk` exists and is non-superuser; the `leadpulse_uk_grp` role exists without login. No database, role, schema, extension, or data was changed during this audit.
