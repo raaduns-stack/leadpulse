@@ -6,8 +6,8 @@
 
 ## 1. Database Topology & Isolation Rule
 - **Instance:** Single PostgreSQL 17 server (host baseline: Ubuntu 22.04.5 LTS).
-- **Databases:** Two logical databases — `leadpulse_uk` (`DATABASE_URL`, application/discovery/claims/settings) and `listmonk` (`CAMPAIGN_DATABASE_URL`, campaign engine).
-- **Forbidden:** No `listmonk-db` PostgreSQL 16 container, no `listmonk_pgdata` volume, no remote campaign DB, no persistent staging/dev DB, and no cross-pool `BEGIN/COMMIT` in `sender-relay`.
+- **Database:** One persistent application database — `leadpulse_uk` (`DATABASE_URL`). Listmonk is isolated in schema `listmonk` under a least-privilege role.
+- **Forbidden:** No second Listmonk database, no `listmonk-db` PostgreSQL container/volume, no remote campaign DB, no persistent staging/dev DB, and no cross-pool `BEGIN/COMMIT` in `sender-relay`.
 
 ## 2. Reconciled Schema & Config Matrix
 
@@ -25,4 +25,4 @@
 1. Merge **PR #18** (root authority) and **PR #20** (`docs/` sync) once CI is green.
 2. Merge **PR #16** (deterministic CI + migration runner/checksums).
 3. Rebase **PR #17** onto `main`, re-verify CI, and use it as the sole mergeable Gate 2 foundation (holding #9–#12 until accepted).
-4. Reconcile/dedupe **PR #19** and **PRs #7, #8, #13–#15** against `leadspulse.uk` / `campaigns.leadspulse.uk`, `.leadspulse.uk` cookie scope, and two-logical-DB isolation.
+4. Reconcile/dedupe **PR #19** and **PRs #7, #8, #13–#15** against `leadspulse.uk` / `campaigns.leadspulse.uk`, `.leadspulse.uk` cookie scope, and single-database isolated-schema topology.

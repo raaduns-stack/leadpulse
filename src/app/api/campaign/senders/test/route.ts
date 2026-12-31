@@ -1,0 +1,27 @@
+import { randomUUID } from 'node:crypto';
+import { NextRequest, NextResponse } from 'next/server';
+import { authenticateRequest } from '../../../../../auth';
+import { isSameOriginRequest } from '../../../../../csrf';
+import { createDatabasePool } from '../../../../../db';
+import { dispatchMessage, reserveSender, failReservation } from '../../../../../campaign/senderRelay';
+
+export const runtime = 'nodejs';
+export async function POST(request: NextRequest) {
+  if (!isSameOriginRequest(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  const pool = createDatabasePool();
+  let reservation: Awaited<ReturnType<typeof reserveSender>> = null;
+  try {
+    const user = await authenticateRequest(pool, request.headers.get('cookie'));
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (user.role !== 'admin') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    const body = await request.json() as { senderId?: number; recipient?: string };
+    if (!Number.isSafeInteger(body.senderId) || Number(body.senderId) < 1 || typeof body.recipient !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.recipient)) return NextResponse.json({ error: 'Valid sender and test recipient are required' }, { status: 400 });
+    reservation = await reserveSender(pool, body.recipient, `test-${randomUUID()}`, null, Number(body.senderId));
+    if (!reservation) return NextResponse.json({ error: 'Sender is suppressed, inactive, over quota or cooling down' }, { status: 409 });
+    const messageId = await dispatchMessage(pool, reservation, { to: body.recipient, subject: 'LeadPulse sender connection test', text: 'This is a test message from your LeadPulse sender configuration.' });
+    return NextResponse.json({ success: true, messageId });
+  } catch {
+    if (reservation) await failReservation(pool, reservation.id, 'connection_test_failed').catch(() => undefined);
+    return NextResponse.json({ error: 'Sender connection test failed' }, { status: 502 });
+  } finally { await pool.end(); }
+}

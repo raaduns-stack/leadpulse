@@ -4,7 +4,7 @@
 **Owner / decision authority:** CTO  
 **Engineering owner:** Lead engineer / implementation agent  
 **Production domain:** https://leadspulse.uk  
-**Campaigns subdomain:** https://campaigns.leadspulse.uk  
+**Campaigns subdomain:** https://campaign.leadspulse.uk  
 **Shared cookie scope:** `.leadspulse.uk`  
 **Production host:** 169.58.178.201 (Ubuntu 22.04.5 LTS, FASTPANEL; v2.2 spec notes Ubuntu 24.04 LTS as non-binding upstream assumption)  
 **Last baseline audit:** 2026-12-28  
@@ -41,7 +41,7 @@ Earlier subdomain placeholders (`leads.yourdomain.com`, `campaigns.yourdomain.co
 - `/opt/leadpulse/searxng` (or the exact specification-approved location) — SearXNG configuration (`settings.yml`) and enrichment sidecar integration.
 - Nginx — sole public web entry point; route `leadspulse.uk` and `campaigns.leadspulse.uk` (with `auth_request`) to loopback services.
 - PM2 — manage Node.js dashboard/workers/relay processes as defined by the implementation and verified process configuration.
-- Docker Compose — manage Listmonk and specified sidecars. Under the CTO-approved database topology (two logical databases on the single PostgreSQL 17 instance, no sidecar container), Compose must **not** provision a separate PostgreSQL database container or persistent database volume.
+- Docker Compose — manage Listmonk and specified sidecars. Under the CTO-approved database topology (one application database on the single PostgreSQL 17 instance, with Listmonk isolated in its own schema and no sidecar container), Compose must **not** provision a separate PostgreSQL database container or persistent database volume.
 
 Expected local service ports from the specifications include dashboard `3000`, Listmonk `9000`, SearXNG `8080`, smolagents `8090`, Reacher `8085`, and sender relay `2525`. Bind service ports to loopback or private Docker networking.
 

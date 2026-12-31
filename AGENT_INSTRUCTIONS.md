@@ -20,17 +20,17 @@ You are the LeadPulse lead engineering agent. The CTO is the product owner and f
 - Do not overwrite an existing file or configuration without first reading and preserving it.
 - Do not kill package managers, migrations, database processes or active deployment tasks casually. Diagnose and wait safely.
 - Never use production data for experiments. No separate staging or development database is permitted. CI may use only an ephemeral, runner-scoped PostgreSQL service for automated integration tests; it must not persist beyond the job or use production data or credentials.
-- The CTO-approved production topology is one PostgreSQL 17 instance with two logical databases (`leadpulse_uk` and `listmonk`) and restricted/least-privilege roles. Do not provision the handoff's `listmonk-db` container/volume or a remote campaign database. Do not change existing database names, roles, schemas, or grants until Listmonk compatibility and a least-privilege permission design are reviewed.
+- The CTO-approved production topology is one PostgreSQL 17 instance and one persistent application database (`leadpulse_uk`). Listmonk uses the isolated `listmonk` schema and a least-privilege role in that database. Do not provision a second logical database, a `listmonk-db` container/volume, a remote campaign database, or persistent staging/dev databases.
 - Keep application and sidecar ports private/loopback. Nginx is the only public web ingress.
 - Keep secrets outside Git; use protected GitHub Actions secrets and root-/service-owned environment files with least-privilege permissions.
 - No direct production-only code edits. GitHub is source control and release source of truth.
 
 ## Product and URL contract
 - `https://leadspulse.uk/` is the branded landing portal and main discovery/operations/leads/settings dashboard.
-- `https://campaigns.leadspulse.uk/` opens the campaign centre via Nginx `auth_request` and shared `.leadspulse.uk` session cookie.
+- `https://campaign.leadspulse.uk/` opens the campaign centre via Nginx `auth_request` and shared `.leadspulse.uk` session cookie.
 - Preserve independent application components under `/opt/leadpulse` and `/opt/campaign-engine`, unified through subdomain Nginx routing. Listmonk must use its logical database on the approved PostgreSQL 17 instance; no PostgreSQL sidecar/container or remote campaign database is allowed.
 - Keep consistent branding and reciprocal navigation between Main and Campaigns.
-- Prove Listmonk works under `campaigns.leadspulse.uk` including static assets, API calls, redirects, authentication, `auth_request`, and session cookies.
+- Prove Listmonk works under `campaign.leadspulse.uk` including static assets, API calls, redirects, authentication, `auth_request`, and session cookies.
 
 ## Architecture and implementation guardrails
 - Follow the stage-gated architecture in the v2.2 specification: source-record discovery; crawl/extraction; scrubbing/verification/enrichment; lead filtering/export/suppression/Listmonk sync; throttled multi-sender dispatch/feedback; crash and duplicate-send recovery.
