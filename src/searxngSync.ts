@@ -34,7 +34,7 @@ export async function syncSearxngConfig(pool: Pool): Promise<{ written: boolean;
     `  retries: ${Number(row.enrichment_retry_limit)}`,
     ...proxies,
     '',
-  ].join('\\n');
+  ].join('\n');
   await mkdir(dirname(SETTINGS_PATH), { recursive: true, mode: 0o750 });
   const temp = `${SETTINGS_PATH}.${process.pid}.tmp`;
   await writeFile(temp, content, { mode: 0o640 });
