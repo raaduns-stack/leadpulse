@@ -30,6 +30,7 @@ rollback() {
       ln -sfn "$PREVIOUS" "$ROOT/current.rollback"
       mv -Tf "$ROOT/current.rollback" "$CURRENT"
       pm2 startOrReload "$ROOT/current/ecosystem.config.js" --update-env || true
+      pm2 restart crawleforge-daemon --update-env >/dev/null 2>&1 || true
     fi
   fi
   exit "$status"
@@ -83,11 +84,16 @@ done
 ln -sfn "$RELEASE" "$ROOT/current.next"
 mv -Tf "$ROOT/current.next" "$CURRENT"
 
+# Stop the legacy daemon first; keep its PM2 entry until the new release passes health checks
+# so rollback can restart it if activation fails.
+pm2 stop crawleforge-daemon >/dev/null 2>&1 || true
 pm2 startOrReload "$CURRENT/ecosystem.config.js" --update-env
 for attempt in $(seq 1 30); do
   if curl --fail --silent http://127.0.0.1:3000/api/health >/dev/null; then
     pm2 save
     trap - EXIT
+    pm2 delete crawleforge-daemon >/dev/null 2>&1 || true
+    pm2 save >/dev/null 2>&1 || true
     echo "Deployed $SHA successfully"
     exit 0
   fi

@@ -32,6 +32,16 @@ module.exports = {
       env: { NODE_ENV: 'production' },
     },
     {
+      name: 'crawlee-daemon',
+      cwd: '/opt/leadpulse/current',
+      script: '/usr/bin/node',
+      args: '--env-file=/opt/leadpulse/.env --experimental-strip-types src/crawler/daemonEntry.ts',
+      autorestart: true,
+      max_memory_restart: '2G',
+      kill_timeout: 30000,
+      env: { NODE_ENV: 'production' },
+    },
+    {
       name: 'enrich-worker',
       cwd: '/opt/leadpulse/current',
       script: '/usr/bin/node',
