@@ -39,6 +39,9 @@ export default async function MainPage() {
           <a href="/senders" style={{ color: '#93c5fd' }}>Campaign sender management →</a>
         </nav>
       )}
+      <nav aria-label="Lead workspace" style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginBottom: 24 }}>
+        <a href="/leads" style={{ color: '#93c5fd' }}>Leads Explorer →</a>
+      </nav>
 
       <DashboardMetrics />
 

@@ -4,13 +4,13 @@ Updated with each implementation PR. Statuses require evidence; code presence al
 
 | Gate | Scope | Status | Evidence |
 |---|---|---|---|
-| 1 | Central authentication, first-admin lock, session JWT/cookie, AES-256-GCM, API 401 | PASSED — CTO-approved scope | PR #34 merged; CI run 52564925769 passed unit tests, typecheck, production build, PostgreSQL 17 integration and migration integrity |
-| 2 | Record-driven discovery, claims/leases, suppression, website-first seeds, query rules and fallback | NOT STARTED | — |
-| 3 | Crawling, document extraction and SSRF guard | NOT STARTED | — |
-| 4 | Scrubbing, verification and enrichment | NOT STARTED | — |
-| 5 | Lead filtering, export, suppression and campaign sync | NOT STARTED | — |
-| 6 | Multi-sender dispatch and feedback | IN PROGRESS — isolated Listmonk schema and relay implementation PR #63 | Typecheck, 40 unit tests and production build pass; production deployment pending PR merge |
-| 7 | Crash recovery and duplicate-send prevention | NOT STARTED | — |
+| 1 | Central authentication, first-admin lock, session JWT/cookie, AES-256-GCM, API 401 | PASSED — CTO-approved scope | PR #34 merged; CI passed unit tests, typecheck, production build and PostgreSQL integration |
+| 2 | Record-driven discovery, claims/leases, suppression, website-first seeds, query rules and fallback | PASSED | Gate 2 implementation and fallback PRs merged, including PR #41; production schema deployed |
+| 3 | Crawling, document extraction and SSRF guard | PASSED — deployed | PR #80 merged and production release deployed; migration 013 and Crawlee daemon active |
+| 4 | Scrubbing, verification and SearXNG/smolagents enrichment | PASSED — deployed | PR #47 merged with production fixes PRs #49–#61 |
+| 5 | Lead filtering, export, suppression and campaign sync | IN PROGRESS | Gate 5 implementation PR; migration 014, Leads Explorer, CSV export, suppression audit and Listmonk sync. Live push awaits an active destination list |
+| 6 | Multi-sender dispatch and feedback | PASSED — deployed | PR #63 merged; sender relay and feedback loop deployed |
+| 7 | Crash recovery and duplicate-send prevention | NOT STARTED | Acceptance and production restore proof remain outstanding |
 
 ## Gate 1 verification evidence
 
