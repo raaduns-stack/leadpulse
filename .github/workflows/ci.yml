@@ -67,7 +67,7 @@ jobs:
       MYSQL_USER: leadpulse_ci
       MYSQL_PASSWORD: ci-only-mysql-password
       SOURCE_DB_ALLOWED_PRIVATE_HOSTS: localhost,127.0.0.1
-      MASTER_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef
+      MASTER_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -106,3 +106,4 @@ jobs:
       - run: npm run db:migrate -- --apply
       - run: npm run db:migrate -- --check
       - run: npm run db:migrate -- --check
+
