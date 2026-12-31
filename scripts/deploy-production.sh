@@ -19,16 +19,10 @@ command -v node >/dev/null
 command -v npm >/dev/null
 command -v pm2 >/dev/null
 command -v curl >/dev/null
+command -v pg_dump >/dev/null
+command -v pg_restore >/dev/null
 
 if [ -L "$CURRENT" ]; then PREVIOUS="$(readlink -f "$CURRENT")"; fi
-
-ln -sfn "$ROOT/.env" "$RELEASE/.env"
-cd "$RELEASE"
-npm ci
-npm run build
-
-ln -sfn "$RELEASE" "$ROOT/current.next"
-mv -Tf "$ROOT/current.next" "$CURRENT"
 
 rollback() {
   status=$?
@@ -38,14 +32,38 @@ rollback() {
       ln -sfn "$PREVIOUS" "$ROOT/current.rollback"
       mv -Tf "$ROOT/current.rollback" "$CURRENT"
       pm2 startOrReload "$ROOT/current/ecosystem.config.js" --update-env || true
-    else
-      pm2 delete web-dashboard || true
-      rm -f "$CURRENT"
     fi
   fi
   exit "$status"
 }
 trap rollback EXIT
+
+ln -sfn "$ROOT/.env" "$RELEASE/.env"
+cd "$RELEASE"
+npm ci
+npm run build
+
+# Apply only versioned pending migrations after a verified production backup.
+ENV_FILE="$ROOT/.env"
+DATABASE_URL="$(node -e 'const fs=require("fs");const line=fs.readFileSync(process.argv[1],"utf8").split(/\r?\n/).find(x=>x.startsWith("DATABASE_URL="));if(!line)process.exit(2);let v=line.slice(14).trim();if(v.startsWith("\"")&&v.endsWith("\""))v=v.slice(1,-1);process.stdout.write(v)' "$ENV_FILE")"
+export DATABASE_URL
+
+if [ -z "$DATABASE_URL" ]; then echo "DATABASE_URL missing from production environment" >&2; exit 1; fi
+BACKUP_DIR="$ROOT/backups"
+mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
+BACKUP_FILE="$BACKUP_DIR/leadpulse-$SHA-$(date -u +%Y%m%dT%H%M%SZ).dump"
+pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" --file "$BACKUP_FILE"
+test -s "$BACKUP_FILE" || { echo "Production DB backup is empty" >&2; exit 1; }
+pg_restore --list "$BACKUP_FILE" >/dev/null
+npm run db:migrate -- --apply
+npm run db:migrate -- --check
+chmod 600 "$BACKUP_FILE"
+# Do not leak the DB URL to PM2 or subsequent deployment commands.
+unset DATABASE_URL
+
+ln -sfn "$RELEASE" "$ROOT/current.next"
+mv -Tf "$ROOT/current.next" "$CURRENT"
 
 pm2 startOrReload "$CURRENT/ecosystem.config.js" --update-env
 for attempt in $(seq 1 30); do
