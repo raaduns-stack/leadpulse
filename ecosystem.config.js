@@ -11,5 +11,17 @@ module.exports = {
         NODE_ENV: 'production',
       },
     },
+    {
+      name: 'enrich-worker',
+      cwd: '/opt/leadpulse/current',
+      script: '/usr/bin/node',
+      args: '--env-file=/opt/leadpulse/.env --experimental-strip-types src/workers/enrichWorker.ts',
+      autorestart: true,
+      max_memory_restart: '512M',
+      kill_timeout: 15000,
+      env: {
+        NODE_ENV: 'production',
+      },
+    },
   ],
 };

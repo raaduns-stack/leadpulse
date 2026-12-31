@@ -1,0 +1,41 @@
+services:
+  searxng:
+    image: searxng/searxng:latest
+    container_name: leadpulse-searxng
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - /opt/leadpulse/searxng/settings.yml:/etc/searxng/settings.yml:ro
+    environment:
+      - SEARXNG_BASE_URL=http://127.0.0.1:8080/
+      - NO_PROXY=127.0.0.1,localhost,searxng,smolagents-enrich
+    networks: [leadpulse_enrichment]
+    mem_limit: 1g
+  smolagents-enrich:
+    build:
+      context: ./services/smolagents-enrich
+    container_name: leadpulse-smolagents-enrich
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:8090"
+    env_file:
+      - /opt/leadpulse/enrichment.env
+    environment:
+      - NO_PROXY=127.0.0.1,localhost,searxng,postgres,reacher
+      - SEARXNG_URL=http://searxng:8080/search?format=json
+    depends_on: [searxng]
+    networks: [leadpulse_enrichment]
+    mem_limit: 1536m
+  reacher:
+    image: reacherhq/check-if-email-exists:latest
+    container_name: leadpulse-reacher
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8085:8080"
+    networks: [leadpulse_enrichment]
+    mem_limit: 1g
+networks:
+  leadpulse_enrichment:
+    name: leadpulse_enrichment
+    driver: bridge

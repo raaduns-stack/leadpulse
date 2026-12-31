@@ -59,6 +59,21 @@ pg_restore --list "$BACKUP_FILE" >/dev/null
 npm run db:migrate -- --apply
 npm run db:migrate -- --check
 chmod 600 "$BACKUP_FILE"
+# Generate SearXNG settings from encrypted production admin settings, then start
+# only the private Gate 4 sidecars before enabling the worker process.
+LEADPULSE_ENRICHMENT_COMPOSE_FILE="$RELEASE/services/docker-compose.enrichment.yml" \
+  node --env-file="$ENV_FILE" --experimental-strip-types scripts/sync-enrichment.ts
+LEADPULSE_ENRICHMENT_COMPOSE_FILE="$RELEASE/services/docker-compose.enrichment.yml" \
+  docker compose -f "$RELEASE/services/docker-compose.enrichment.yml" up -d --build
+for attempt in $(seq 1 90); do
+  if curl --fail --silent 'http://127.0.0.1:8080/search?q=leadpulse&format=json' >/dev/null \
+    && curl --fail --silent http://127.0.0.1:8090/health >/dev/null \
+    && docker inspect --format '{{.State.Running}}' leadpulse-reacher 2>/dev/null | grep -qx true; then
+    break
+  fi
+  if [ "$attempt" -eq 90 ]; then echo "Gate 4 sidecar health check failed" >&2; exit 1; fi
+  sleep 2
+done
 # Do not leak the DB URL to PM2 or subsequent deployment commands.
 unset DATABASE_URL
 

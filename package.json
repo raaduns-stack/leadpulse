@@ -12,15 +12,18 @@
     "test": "node --experimental-strip-types --test test/unit/*.test.mjs",
     "test:integration": "node --experimental-strip-types --test --test-concurrency=1 test/integration/*.test.mjs",
     "typecheck": "tsc --noEmit",
-    "db:migrate": "node scripts/migrate.mjs"
+    "db:migrate": "node scripts/migrate.mjs",
+    "enrich-worker": "node --env-file=/opt/leadpulse/.env --experimental-strip-types src/workers/enrichWorker.ts"
   },
   "dependencies": {
-    "next": "^15.5.9",
-    "react": "^19.1.1",
-    "react-dom": "^19.1.1",
-    "pg": "^8.16.3",
     "bcryptjs": "^3.0.2",
-    "mysql2": "^3.15.3"
+    "email-addresses": "^5.0.0",
+    "mailchecker": "^6.0.21",
+    "mysql2": "^3.15.3",
+    "next": "^15.5.9",
+    "pg": "^8.16.3",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",
