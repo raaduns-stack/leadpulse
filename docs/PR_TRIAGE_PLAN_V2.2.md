@@ -16,11 +16,11 @@
 
 - **PR #19** (`docs/consolidated-postgres-contract`) — Review and dedupe against #18, #20, and #21 before merging to avoid overlapping documentation churn.
 - **PRs #9–#12** (stacked Gate 2 slices) — Keep open for review history until PR #17 is accepted, then close as superseded.
-- **PRs #7, #13, #14** (Gate 1 auth/CSRF, Nginx/cookie prep, subdomain routing docs) — Reconcile against `leadspulse.uk` / `campaigns.leadspulse.uk`, `.leadspulse.uk` cookie scope, Nginx `auth_request`, and two-logical-DB PostgreSQL 17 isolation before Gate 1 sign-off.
+- **PRs #7, #13, #14** (Gate 1 auth/CSRF, Nginx/cookie prep, subdomain routing docs) — Reconcile against `leadspulse.uk` / `campaign.leadspulse.uk`, `.leadspulse.uk` cookie scope, Nginx `auth_request`, and two-logical-DB PostgreSQL 17 isolation before Gate 1 sign-off.
 - **PRs #8, #15** (scope lock & dependency backlog drafts) — Close or fold once #18, #20, and #21 are merged.
 
 ## 3. Mandatory Guardrails
 
-- **Database topology:** Single PostgreSQL 17 instance with two logical DBs (`leadpulse_uk` and `listmonk`, least-privilege roles). No `listmonk-db` container, no remote campaign DB, and no persistent staging/dev DB.
+- **Database topology:** Single PostgreSQL 17 instance and one persistent application DB (`leadpulse_uk`); Listmonk isolated in schema `listmonk` under a least-privilege role. No `listmonk-db` container, no remote campaign DB, and no persistent staging/dev DB.
 - **Migrations & live access:** No automatic production migrations in CI/deploy hooks; keep `SOURCE_CONNECTOR_LIVE_ACCESS_ENABLED` disabled until CTO authorization.
 - **PM2 contract:** Reconcile process names, scripts, and memory limits against verified `dist/` artifacts before changing live PM2 state.

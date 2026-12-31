@@ -9,7 +9,7 @@ Updated with each implementation PR. Statuses require evidence; code presence al
 | 3 | Crawling, document extraction and SSRF guard | NOT STARTED | — |
 | 4 | Scrubbing, verification and enrichment | NOT STARTED | — |
 | 5 | Lead filtering, export, suppression and campaign sync | NOT STARTED | — |
-| 6 | Multi-sender dispatch and feedback | BLOCKED — campaign topology compatibility | — |
+| 6 | Multi-sender dispatch and feedback | IN PROGRESS — isolated Listmonk schema and relay implementation PR #63 | Typecheck, 40 unit tests and production build pass; production deployment pending PR merge |
 | 7 | Crash recovery and duplicate-send prevention | NOT STARTED | — |
 
 ## Gate 1 verification evidence

@@ -4,7 +4,7 @@ This document defines the authentication, cookie scope, and reverse-proxy author
 
 ## Canonical Hosts & Cookie Scope
 - Primary portal & dashboard: `https://leadspulse.uk` (`/main`)
-- Campaign centre: `https://campaigns.leadspulse.uk`
+- Campaign centre: `https://campaign.leadspulse.uk`
 - Session cookie domain: `.leadspulse.uk` (`HttpOnly`, `SameSite=Lax`, `Secure` in production)
 - Unauthenticated `/api/*` requests must return `401`.
 

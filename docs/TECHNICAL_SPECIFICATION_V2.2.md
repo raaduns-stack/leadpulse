@@ -4,7 +4,7 @@
 
 ## Confirmed Routing Contract
 - Primary domain: `https://leadspulse.uk` (landing & `/main` dashboard).
-- Campaign centre: `https://campaigns.leadspulse.uk` (Listmonk on `127.0.0.1:9000` behind Nginx with `auth_request`).
+- Campaign centre: `https://campaign.leadspulse.uk` (Listmonk on `127.0.0.1:9000` behind Nginx with `auth_request`).
 - Shared cookie domain: `.leadspulse.uk`.
 
 ## Pipeline & Enrichment Summary

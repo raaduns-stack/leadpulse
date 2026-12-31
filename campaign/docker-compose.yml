@@ -1,0 +1,28 @@
+services:
+  listmonk:
+    image: listmonk/listmonk:v6.2.0
+    container_name: leadpulse-listmonk
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - /opt/campaign-engine/.env
+    environment:
+      LISTMONK_app__address: 127.0.0.1:9000
+      LISTMONK_db__host: 127.0.0.1
+      LISTMONK_db__port: 5432
+      LISTMONK_db__database: leadpulse_uk
+      LISTMONK_db__ssl_mode: disable
+      LISTMONK_db__params: search_path=listmonk application_name=listmonk
+      LISTMONK_db__max_open: 10
+      LISTMONK_db__max_idle: 5
+      LISTMONK_db__max_lifetime: 300s
+      TZ: Africa/Johannesburg
+    command: [sh, -c, "./listmonk --install --idempotent --yes --config '' && ./listmonk --upgrade --yes --config '' && ./listmonk --config ''"]
+    volumes:
+      - /opt/campaign-engine/uploads:/listmonk/uploads:rw
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
