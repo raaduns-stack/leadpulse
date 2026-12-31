@@ -41,7 +41,12 @@ class EnrichResponse(BaseModel):
 async def query_searxng(client: httpx.AsyncClient, base: str, query: str, engines: list[str], retries: int) -> list[dict[str, Any]]:
     for attempt in range(retries + 1):
         try:
-            response = await client.get(base, params={"q": query, "engines": ",".join(engines)}, follow_redirects=False)
+            response = await client.get(
+                base,
+                params={"q": query, "engines": ",".join(engines)},
+                headers={"X-Forwarded-For": "127.0.0.1", "X-Real-IP": "127.0.0.1"},
+                follow_redirects=False,
+            )
             response.raise_for_status()
             payload = response.json()
             results = payload.get("results", [])
