@@ -42,6 +42,8 @@ export async function syncSearxngConfig(pool: Pool): Promise<{ written: boolean;
   const temp = `${SETTINGS_PATH}.${process.pid}.tmp`;
   await writeFile(temp, content, { mode: 0o640 });
   await rename(temp, SETTINGS_PATH);
-  await execFileAsync('docker', ['compose','--progress','quiet','-f',COMPOSE_PATH,'up','-d','--quiet-pull','searxng'], { timeout: 300000, maxBuffer: 1024*1024 });
+  // The settings file is atomically replaced above. A plain Compose up/restart keeps the
+  // old bind-mounted inode; force-recreate remounts the new file so JSON search stays enabled.
+  await execFileAsync('docker', ['compose','--progress','quiet','-f',COMPOSE_PATH,'up','-d','--quiet-pull','--force-recreate','--no-deps','searxng'], { timeout: 300000, maxBuffer: 1024*1024 });
   return { written: true, restarted: true };
 }
