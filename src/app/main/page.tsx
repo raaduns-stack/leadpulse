@@ -41,6 +41,7 @@ export default async function MainPage() {
       )}
       <nav aria-label="Lead workspace" style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginBottom: 24 }}>
         <a href="/leads" style={{ color: '#93c5fd' }}>Leads Explorer →</a>
+        <a href="https://campaign.leadspulse.uk/admin" style={{ color: '#93c5fd' }}>Campaign workspace →</a>
       </nav>
 
       <DashboardMetrics />
