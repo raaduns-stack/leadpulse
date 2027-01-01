@@ -1,3 +1,4 @@
+import { createDatabasePool } from '../db.ts';
 import { ensureListmonkList, upsertListmonkSubscriber } from '../services/listmonk.ts';
 
 const aliases: Record<string,string> = {
@@ -25,12 +26,30 @@ export function normalizeCountryName(value: unknown): string | null {
   return raw.replace(/\b\w/g,letter=>letter.toUpperCase());
 }
 
+let cachedGeneralId:number|null=null;
+const cachedCountryIds=new Map<string,number>();
+
 export async function targetListIds(countryValue: unknown): Promise<number[]> {
-  const generalId=await ensureListmonkList('General');
   const country=normalizeCountryName(countryValue);
-  if (!country) return [generalId];
-  const countryId=await ensureListmonkList(country);
-  return countryId===generalId?[generalId]:[generalId,countryId];
+  if(cachedGeneralId!==null&&(!country||cachedCountryIds.has(country.toLowerCase()))){
+    const countryId=country?cachedCountryIds.get(country.toLowerCase()):undefined;
+    return countryId&&countryId!==cachedGeneralId?[cachedGeneralId,countryId]:[cachedGeneralId];
+  }
+  const db=createDatabasePool();
+  const client=await db.connect();
+  try{
+    await client.query('SELECT pg_advisory_lock($1)',[724190034]);
+    cachedGeneralId=await ensureListmonkList('General');
+    if(country&&!cachedCountryIds.has(country.toLowerCase())){
+      cachedCountryIds.set(country.toLowerCase(),await ensureListmonkList(country));
+    }
+    const countryId=country?cachedCountryIds.get(country.toLowerCase()):undefined;
+    return countryId&&countryId!==cachedGeneralId?[cachedGeneralId,countryId]:[cachedGeneralId];
+  }finally{
+    await client.query('SELECT pg_advisory_unlock($1)',[724190034]).catch(()=>undefined);
+    client.release();
+    await db.end();
+  }
 }
 
 export async function upsertSubscriberToLists(input:{
