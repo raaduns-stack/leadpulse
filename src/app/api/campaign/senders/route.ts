@@ -115,3 +115,25 @@ export async function PATCH(request: NextRequest) {
   } catch { return NextResponse.json({error:'Unable to update sender account'},{status:500}); }
   finally { await pool.end(); }
 }
+
+export async function PUT(request: NextRequest) {
+  if (!isSameOriginRequest(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  const pool = createDatabasePool();
+  try {
+    const status = await adminStatus(request, pool);
+    if (status) return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
+    const body = await request.json() as Record<string, unknown>;
+    const senderId = Number(body.senderId);
+    const imapHost = typeof body.imapHost === 'string' ? body.imapHost.trim() : '';
+    const imapUser = typeof body.imapUser === 'string' ? body.imapUser.trim() : '';
+    const imapPassword = typeof body.imapPassword === 'string' ? body.imapPassword : '';
+    const imapPort = Number(body.imapPort ?? 993);
+    if (!Number.isSafeInteger(senderId) || senderId < 1) return NextResponse.json({ error: 'Invalid sender ID' }, { status: 400 });
+    if (!imapHost || imapHost.length > 255 || !imapUser || imapUser.length > 255 || !imapPassword || !Number.isInteger(imapPort) || imapPort < 1 || imapPort > 65535) return NextResponse.json({ error: 'IMAP host, username, password and valid port are required' }, { status: 400 });
+    const result = await pool.query(`UPDATE campaign_senders SET imap_host=$2,imap_port=$3,imap_secure=$4,imap_user=$5,imap_pass_enc=$6,updated_at=NOW() WHERE id=$1 RETURNING id`, [senderId,imapHost,imapPort,body.imapSecure !== false,imapUser,encryptSecret(imapPassword)]);
+    if (!result.rowCount) return NextResponse.json({ error: 'Sender not found' }, { status: 404 });
+    return NextResponse.json({ success: true }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch {
+    return NextResponse.json({ error: 'Unable to update sender IMAP configuration' }, { status: 500 });
+  } finally { await pool.end(); }
+}
