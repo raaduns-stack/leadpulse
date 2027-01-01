@@ -6,6 +6,7 @@ SHA="${1:?release SHA required}"
 RELEASE="$ROOT/releases/$SHA"
 CURRENT="$ROOT/current"
 PREVIOUS=""
+BACKUP_TMP=""
 
 case "$SHA" in
   (*[!0-9a-f]*|'') echo "Invalid release SHA" >&2; exit 2 ;;
@@ -24,6 +25,7 @@ if [ -L "$CURRENT" ]; then PREVIOUS="$(readlink -f "$CURRENT")"; fi
 
 rollback() {
   status=$?
+  if [ -n "$BACKUP_TMP" ]; then rm -f -- "$BACKUP_TMP"; fi
   if [ "$status" -ne 0 ]; then
     echo "Deployment failed; restoring previous release" >&2
     if [ -n "$PREVIOUS" ] && [ -d "$PREVIOUS" ]; then
@@ -155,15 +157,18 @@ if [ "${LEADPULSE_APPLY_MIGRATIONS:-false}" = "true" ]; then
   BACKUP_FILE="$BACKUP_DIR/leadpulse-$SHA-$(date -u +%Y%m%dT%H%M%SZ).dump"
   # The application role cannot read Listmonk-owned tables; use the local PostgreSQL
   # superuser to back up the complete persistent database without changing grants.
-  sudo -u postgres pg_dump --format=custom --no-owner --no-acl --dbname=leadpulse_uk --file="$BACKUP_FILE"
-  test -s "$BACKUP_FILE" || { echo "Production DB backup is empty" >&2; exit 1; }
-  BACKUP_TOC="$(pg_restore --list "$BACKUP_FILE")"
+  # Stage the archive in /tmp because the protected backup directory is root-only.
+  BACKUP_TMP="$(sudo -u postgres mktemp "/tmp/leadpulse-backup-$SHA-XXXXXX.dump")"
+  sudo -u postgres pg_dump --format=custom --no-owner --no-acl --dbname=leadpulse_uk --file="$BACKUP_TMP"
+  test -s "$BACKUP_TMP" || { echo "Production DB backup is empty" >&2; exit 1; }
+  BACKUP_TOC="$(sudo -u postgres pg_restore --list "$BACKUP_TMP")"
   printf '%s\\n' "$BACKUP_TOC" | grep -q 'TABLE DATA public ' || { echo "Production DB backup is missing public table data" >&2; exit 1; }
   printf '%s\\n' "$BACKUP_TOC" | grep -q 'TABLE DATA listmonk ' || { echo "Production DB backup is missing Listmonk table data" >&2; exit 1; }
+  install -o root -g root -m 600 "$BACKUP_TMP" "$BACKUP_FILE"
+  rm -f -- "$BACKUP_TMP"
+  BACKUP_TMP=""
   npm run db:migrate -- --apply
   npm run db:migrate -- --check
-  chmod 600 "$BACKUP_FILE"
-  unset DATABASE_URL
 else
   echo "Production DB backup and migration application skipped; LEADPULSE_APPLY_MIGRATIONS is not true"
 fi
