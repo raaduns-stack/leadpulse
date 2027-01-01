@@ -39,7 +39,7 @@ Two independent workers are being implemented; they do not share source cursors,
 Both workers:
 - Use durable source-specific sync ledger rows and idempotent Listmonk email upserts.
 - Check email/domain suppression before subscriber changes.
-- Assign eligible subscribers to General and their normalized country list when country is available.
+- Assign eligible subscribers to General and their normalized country list when country is available; create missing lists on demand.
 - Do not reactivate disabled/blocklisted subscribers or re-subscribe to an unsubscribed target list.
 - Retry transient failures with bounded exponential backoff and dead-letter handling.
 - Read daily quotas and batch size from `system_settings`; zero quota means unlimited.
