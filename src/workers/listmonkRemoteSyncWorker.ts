@@ -120,16 +120,16 @@ async function processRow(row:SourceRow):Promise<'synced'|'skipped'|'failed'>{
   const sync=claim.rows[0];
   try{
     const domain=email.split('@')[1];
-    const blacklist=await findBlacklistMatch(pool,email,domain);
-    if(blacklist){
-      await markTerminal(id,key,'skipped',`Admin blacklist ${blacklist.kind}: ${blacklist.pattern} — ${blacklist.reason}`);
-      return 'skipped';
-    }
     const blocked=await pool.query(`SELECT 1 FROM suppression_list
       WHERE (email IS NOT NULL AND lower(email)=lower($1))
          OR (domain IS NOT NULL AND lower(domain)=lower($2)) LIMIT 1`,[email,domain]);
     if(blocked.rowCount){await markTerminal(id,key,'suppressed');return 'skipped';}
     const name=[row.firstname,row.lastname].filter(v=>typeof v==='string'&&v.trim()).join(' ').trim()||row.company?.trim()||email;
+    const blacklist=await findBlacklistMatch(pool,email,domain);
+    if(blacklist){
+      await markTerminal(id,key,'skipped',`Admin blacklist ${blacklist.kind}: ${blacklist.pattern} — ${blacklist.reason}`);
+      return 'skipped';
+    }
     const subscriberId=await upsertSubscriberToLists({
       email,name,country:row.country,
       attribs:{domain,company:row.company,website:row.website,job_title:row.title,industry:row.industry,
