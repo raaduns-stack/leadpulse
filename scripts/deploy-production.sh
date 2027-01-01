@@ -171,7 +171,8 @@ fi
 LEADPULSE_ENRICHMENT_COMPOSE_FILE="$RELEASE/services/docker-compose.enrichment.yml" \
   node --env-file="$ROOT/.env" --experimental-strip-types scripts/sync-enrichment.ts
 LEADPULSE_ENRICHMENT_COMPOSE_FILE="$RELEASE/services/docker-compose.enrichment.yml" \
-  docker compose -f "$RELEASE/services/docker-compose.enrichment.yml" up -d --build
+  docker compose --project-name services --project-directory "$ROOT" \
+    -f "$RELEASE/services/docker-compose.enrichment.yml" up -d --build
 for attempt in $(seq 1 90); do
   if curl --fail --silent 'http://127.0.0.1:8080/healthz' >/dev/null \
     && curl --fail --silent http://127.0.0.1:8090/health >/dev/null \
