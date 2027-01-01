@@ -25,6 +25,7 @@ function countryName(value:unknown):string|null {
   if(aliases[key]) return aliases[key];
   const codes:Record<string,string> = {za:'South Africa',us:'United States',gb:'United Kingdom',ca:'Canada',au:'Australia',nz:'New Zealand',ie:'Ireland',de:'Germany',fr:'France',es:'Spain',it:'Italy',nl:'Netherlands',be:'Belgium',ch:'Switzerland',at:'Austria',se:'Sweden',no:'Norway',dk:'Denmark',fi:'Finland',pl:'Poland',pt:'Portugal',br:'Brazil',mx:'Mexico',ar:'Argentina',cl:'Chile',co:'Colombia',in:'India',pk:'Pakistan',bd:'Bangladesh',sg:'Singapore',my:'Malaysia',ph:'Philippines',id:'Indonesia',th:'Thailand',jp:'Japan',cn:'China',hk:'Hong Kong',tw:'Taiwan',kr:'South Korea',ae:'United Arab Emirates',sa:'Saudi Arabia',ng:'Nigeria',ke:'Kenya',eg:'Egypt',ma:'Morocco',il:'Israel',tr:'Türkiye',ru:'Russia',ua:'Ukraine'};
   if(codes[key]) return codes[key];
+  if(/^[a-z]{2}$/.test(key)) { const region=new Intl.DisplayNames(['en'],{type:'region'}).of(key.toUpperCase()); if(region && region.toUpperCase()!==key.toUpperCase()) return region; }
   return titleCase(raw);
 }
 function countryFromLocation(value:unknown):string|null {
@@ -163,8 +164,10 @@ export async function runListmonkSyncWorker(source:Source):Promise<void> {
       const batch=Math.max(1,Math.min(1000,Number(config.listmonk_sync_batch_size)||100));
       let remaining=await dailyRemaining(source,limit);
       if(remaining<=0) { if(once) break; await sleep(30000); continue; }
-      if(source==='remote_mariadb') await enqueueRemote(Math.min(batch,remaining));
-      else await enqueueLocal(Math.min(batch,remaining));
+      const queuedResult=await pool.query(\"SELECT COUNT(*)::int AS count FROM listmonk_source_syncs WHERE source=$1 AND status IN ('pending','failed','processing')\",[source]);
+      const queued=Number(queuedResult.rows[0].count);
+      const capacity=Math.max(0,batch-queued);
+      if(capacity>0) { if(source==='remote_mariadb') await enqueueRemote(Math.min(capacity,remaining)); else await enqueueLocal(Math.min(capacity,remaining)); }
       const lists=await getListmonkLists();
       const worked=await retryRows(source,Math.min(batch,remaining),lists);
       remaining=await dailyRemaining(source,limit);
