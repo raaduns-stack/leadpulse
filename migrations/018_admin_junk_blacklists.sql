@@ -60,7 +60,7 @@ BEGIN
       regex := regex || E'\\\\' || ch;
     ELSE
       regex := regex || ch;
-
+    END IF;
   END LOOP;
   regex := regex || '$';
   RETURN normalized_candidate ~* regex;
