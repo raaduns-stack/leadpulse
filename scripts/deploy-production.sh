@@ -150,7 +150,9 @@ if [ "${LEADPULSE_APPLY_MIGRATIONS:-false}" = "true" ]; then
   command -v pg_dump >/dev/null
   command -v pg_restore >/dev/null
   ENV_FILE="$ROOT/.env"
-  if ! grep -q '^DATABASE_URL=' "$ENV_FILE"; then echo "DATABASE_URL missing from production environment" >&2; exit 1; fi
+  DATABASE_URL="$(node --env-file="$ENV_FILE" -e 'process.stdout.write(process.env.DATABASE_URL ?? "")')"
+  if [ -z "$DATABASE_URL" ]; then echo "DATABASE_URL missing from production environment" >&2; exit 1; fi
+  export DATABASE_URL
   BACKUP_DIR="$ROOT/backups"
   mkdir -p "$BACKUP_DIR"
   chmod 700 "$BACKUP_DIR"
@@ -169,6 +171,7 @@ if [ "${LEADPULSE_APPLY_MIGRATIONS:-false}" = "true" ]; then
   BACKUP_TMP=""
   npm run db:migrate -- --apply
   npm run db:migrate -- --check
+  unset DATABASE_URL
 else
   echo "Production DB backup and migration application skipped; LEADPULSE_APPLY_MIGRATIONS is not true"
 fi
