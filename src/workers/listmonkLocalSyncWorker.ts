@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { findBlacklistMatch } from '../services/leadBlacklist.ts';
 import { createDatabasePool } from '../db.ts';
 import { upsertSubscriberToLists, normalizedEmail } from './listmonkSyncCommon.ts';
 
@@ -53,6 +54,13 @@ async function processLead(lead:Lead):Promise<'synced'|'skipped'|'failed'>{
     WHERE id=$1`,[sync.id,attempt]);
   try{
     const domain=email.split('@')[1];
+    const blacklist=await findBlacklistMatch(pool,email,domain);
+    if(blacklist){
+      const reason=`Admin blacklist ${blacklist.kind}: ${blacklist.pattern} — ${blacklist.reason}`;
+      await pool.query(`UPDATE listmonk_local_syncs SET status='skipped',lease_expires_at=NULL,last_error=$2,updated_at=NOW() WHERE id=$1`,[sync.id,reason]);
+      await pool.query(`UPDATE extracted_emails SET status='junk',error_message=$2,locked_at=NULL,lease_expires_at=NULL,available_at=NULL,updated_at=NOW() WHERE id=$1 AND status<>'suppressed'`,[lead.id,reason]);
+      return 'skipped';
+    }
     const blocked=await pool.query(`SELECT 1 FROM suppression_list
       WHERE (email IS NOT NULL AND lower(email)=lower($1))
          OR (domain IS NOT NULL AND lower(domain)=lower($2)) LIMIT 1`,[email,domain]);
