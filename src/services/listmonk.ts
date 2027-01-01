@@ -35,24 +35,24 @@ export async function assertListmonkList(listId: number): Promise<void> {
 }
 
 export async function upsertListmonkSubscriber(input: {
-  email: string; name: string; listId: number; attribs: Record<string, string | number | null>;
+  email: string; name: string; listId?: number; listIds?: number[]; attribs: Record<string, string | number | null>;
 }): Promise<number> {
   const search = new URLSearchParams({ search: input.email, per_page: '100' });
   const found = await request<{ results?: ListmonkSubscriber[] }>('/api/subscribers?' + search.toString());
-  const subscriber = (found?.results ?? []).find(item => item.email?.toLowerCase() === input.email.toLowerCase());
+  const subscriber = (found?.results ?? []).find(item => item.email?.toLowerCase() === email);
 
   if (subscriber) {
     if (subscriber.status === 'disabled' || subscriber.status === 'blocklisted' ||
-        subscriber.lists?.some(list => list.id === input.listId && list.subscription_status === 'unsubscribed')) {
-      throw new Error('Subscriber is already disabled, blocklisted, or unsubscribed');
+        subscriber.lists?.some(list => listIds.includes(list.id) && list.subscription_status === 'unsubscribed')) {
+      throw new Error('Subscriber is already disabled, blocklisted, or unsubscribed from a target list');
     }
     await request('/api/subscribers/' + subscriber.id, {
       method: 'PATCH',
-      body: JSON.stringify({ name: input.name || input.email, attribs: input.attribs }),
+      body: JSON.stringify({ name: input.name || email, attribs: input.attribs }),
     });
     await request('/api/subscribers/lists', {
       method: 'PUT',
-      body: JSON.stringify({ ids: [subscriber.id], action: 'add', target_list_ids: [input.listId], status: 'confirmed' }),
+      body: JSON.stringify({ ids: [subscriber.id], action: 'add', target_list_ids: listIds, status: 'confirmed' }),
     });
     return subscriber.id;
   }
@@ -61,8 +61,8 @@ export async function upsertListmonkSubscriber(input: {
     const created = await request<{ id: number }>('/api/subscribers', {
       method: 'POST',
       body: JSON.stringify({
-        email: input.email, name: input.name || input.email, status: 'enabled',
-        lists: [input.listId], attribs: input.attribs, preconfirm_subscriptions: true,
+        email, name: input.name || email, status: 'enabled',
+        lists: listIds, attribs: input.attribs, preconfirm_subscriptions: true,
       }),
     });
     return created.id;
