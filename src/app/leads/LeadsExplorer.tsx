@@ -152,109 +152,103 @@ export default function LeadsExplorer({ role }: { role: string }) {
     ...(role === 'admin' || role === 'operator' ? [{ id: 'suppression' as const, label: 'Suppression', description: 'Manage opt-outs and excluded email addresses or domains' }, { id: 'sync' as const, label: 'Campaign Sync', description: 'Select eligible leads and send them to Listmonk' }] : [])
   ];
 
-  return <main style={{ maxWidth: 1440, margin: '0 auto', padding: '28px 24px 48px', color: '#e5e7eb' }}>
-    <header style={{ marginBottom: 22 }}>
-      <p style={{ color: '#60a5fa', fontWeight: 700, letterSpacing: 2, fontSize: 11, margin: '0 0 8px' }}>LEADPULSE / LEAD MANAGEMENT</p>
-      <h1 style={{ fontSize: 30, fontWeight: 750, margin: 0 }}>Leads Explorer</h1>
-      <p style={{ color: '#94a3b8', margin: '8px 0 0', maxWidth: 760 }}>Manage discovered leads, quality rules, suppression and campaign destinations from separate workspaces.</p>
+  const [section, setSection] = useState<'leads'|'blacklists'|'suppression'|'sync'>('leads');
+  const nav = (id: typeof section, label: string, description: string) => (
+    <button type="button" onClick={() => setSection(id)} aria-current={section === id ? 'page' : undefined}
+      style={{ ...button, flex: '1 1 190px', textAlign: 'left', background: section === id ? '#1d4ed8' : '#172033',
+        border: section === id ? '1px solid #60a5fa' : '1px solid #334155', padding: '13px 15px' }}>
+      <strong style={{ display: 'block', fontSize: 14 }}>{label}</strong>
+      <span style={{ display: 'block', color: '#cbd5e1', fontSize: 11, marginTop: 4 }}>{description}</span>
+    </button>
+  );
+  return <main style={{ maxWidth: 1440, margin: '24px auto', padding: '0 22px 36px', color: '#e5e7eb' }}>
+    <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'end', gap: 16, flexWrap: 'wrap', marginBottom: 20 }}>
+      <div>
+        <p style={{ color: '#60a5fa', fontWeight: 700, letterSpacing: 2, margin: '0 0 8px' }}>LEADPULSE / GATE 5</p>
+        <h1 style={{ fontSize: 30, fontWeight: 700, margin: 0 }}>Leads Explorer</h1>
+        <p style={{ color: '#9ca3af', margin: '7px 0 0' }}>Manage lead quality, exclusions and campaign destinations.</p>
+      </div>
+      <div style={{ color: '#94a3b8', fontSize: 13 }}>${total.toLocaleString()} leads matching current filters</div>
     </header>
-
-    <nav aria-label="Lead management workspaces" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10, marginBottom: 22 }}>
-      {tabs.map(tab => <button key={tab.id} type="button" aria-current={workspace === tab.id ? 'page' : undefined} onClick={() => { setWorkspace(tab.id); setMessage(''); }}
-        style={{ textAlign: 'left', background: workspace === tab.id ? '#123b35' : '#111c2e', color: '#e5e7eb', border: workspace === tab.id ? '1px solid #10b981' : '1px solid #334155', borderRadius: 10, padding: '14px 16px', cursor: 'pointer' }}>
-        <span style={{ display: 'block', fontWeight: 700, fontSize: 14 }}>{tab.label}</span>
-        <span style={{ display: 'block', color: '#94a3b8', fontSize: 11, marginTop: 5, lineHeight: 1.45 }}>{tab.description}</span>
-      </button>)}
+    <nav aria-label="Lead management sections" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 22 }}>
+      {nav('leads', 'Leads', 'Search, filter, inspect and export')}
+      {role === 'admin' && nav('blacklists', 'Blacklists', 'Email prefixes and domain patterns')}
+      {(role === 'admin' || role === 'operator') && nav('suppression', 'Suppression', 'Opt-outs and excluded recipients')}
+      {(role === 'admin' || role === 'operator') && nav('sync', 'Campaign Sync', 'Listmonk destinations and push')}
     </nav>
+    {message && <div role="status" style={{ border: '1px solid #854d0e', background: '#422006', color: '#fde68a', borderRadius: 8, padding: '11px 14px', marginBottom: 16 }}>{message}</div>}
 
-    {message && <div role="status" style={{ background: '#172b29', border: '1px solid #28665b', color: '#a7f3d0', padding: '11px 14px', borderRadius: 8, marginBottom: 16 }}>{message}</div>}
-
-    {workspace === 'leads' && <section aria-labelledby="leads-heading">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'end', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
-        <div><h2 id="leads-heading" style={sectionTitle}>Lead records</h2><p style={subtle}>{busy ? 'Loading leads…' : `${total.toLocaleString()} matching unsuppressed leads`}</p></div>
-        <a href={`/api/leads?format=csv&q=${encodeURIComponent(query)}`} style={button}>Export CSV</a>
-      </div>
-      <div style={panel}>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <input aria-label="Search leads" placeholder="Search email, domain, name or company" value={query} onChange={e => { setOffset(0); setQuery(e.target.value); }} style={{ ...field, flex: '1 1 300px' }} />
+    {section === 'leads' && <>
+      <section aria-label="Lead search and filters" style={{ border: '1px solid #334155', borderRadius: 10, padding: 15, marginBottom: 14 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <input aria-label="Search leads" placeholder="Search email, domain, name or company" value={query}
+            onChange={e => { setOffset(0); setQuery(e.target.value); }} style={{ ...field, flex: '2 1 300px' }} />
           <select aria-label="Lead status" value={status} onChange={e => { setOffset(0); setStatus(e.target.value); }} style={field}>
-            {['all','pending','processing','valid','enriched','invalid','junk','catch_all'].map(s => <option key={s} value={s}>{s === 'all' ? 'All statuses' : s.replace('_', ' ')}</option>)}
+            {['all','pending','processing','valid','enriched','invalid','junk','catch_all'].map(s => <option key={s} value={s}>{s === 'all' ? 'All statuses' : s.replace('_',' ')}</option>)}
           </select>
-          <button type="button" onClick={() => { setQuery(''); setStatus('all'); setOffset(0); }} style={secondaryButton}>Clear filters</button>
+          <a href={`/api/leads?format=csv&q=${encodeURIComponent(query)}`} style={button}>Export valid CSV</a>
         </div>
-        <p style={{ ...subtle, margin: '10px 0 0' }}>Showing {leads.length ? offset + 1 : 0}–{Math.min(total, offset + leads.length)} of {total.toLocaleString()} records. Select valid or enriched leads for campaign synchronisation.</p>
-      </div>
-      <div style={{ overflowX: 'auto', border: '1px solid #334155', borderRadius: 10, marginTop: 14 }}>
+        <div style={{ color: '#94a3b8', fontSize: 12, marginTop: 10 }}>{busy ? 'Loading leads…' : `Showing ${leads.length} of ${total.toLocaleString()} matching leads`}</div>
+      </section>
+      {selected.length > 0 && <section aria-label="Selected lead actions" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', border: '1px solid #2563eb', background: '#172554', borderRadius: 8, padding: 12, marginBottom: 12 }}>
+        <strong>{selected.length} selected</strong>
+        <button type="button" onClick={() => setSection('sync')} style={button}>Continue to Campaign Sync</button>
+        <button type="button" onClick={() => setSelected([])} style={{ ...button, background: '#334155' }}>Clear selection</button>
+      </section>}
+      <div style={{ overflowX: 'auto', border: '1px solid #334155', borderRadius: 10 }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-          <thead><tr><th style={th}><input aria-label="Select all eligible leads on this page" type="checkbox" checked={eligible.length > 0 && eligible.every(id => selected.includes(id))} onChange={e => setSelected(current => e.target.checked ? [...new Set([...current, ...eligible])] : current.filter(id => !eligible.includes(id)))} /></th>{['Email','Contact / Company','Domain','Status','MX','Discovered','Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
+          <thead><tr><th style={th}><input aria-label="Select all eligible on page" type="checkbox" checked={eligible.length > 0 && eligible.every(id => selected.includes(id))} onChange={e => setSelected(current => e.target.checked ? [...new Set([...current, ...eligible])] : current.filter(id => !eligible.includes(id)))} /></th>{['Email','Contact / Company','Domain','Status','MX','Discovered','Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
           <tbody>{leads.map(l => <tr key={l.id}>
             <td style={td}><input aria-label={`Select ${l.email}`} type="checkbox" disabled={!['valid','enriched'].includes(l.status)} checked={selected.includes(l.id)} onChange={() => toggle(l.id)} /></td>
             <td style={td}><strong>{l.email}</strong></td>
-            <td style={td}>{l.full_name || '—'}<br /><span style={{ color: '#94a3b8' }}>{l.company_name || '—'}</span></td>
-            <td style={td}>{l.domain}</td><td style={td}>{l.status}</td><td style={td}>{l.mx_valid === null ? '—' : l.mx_valid ? 'Valid' : 'Invalid'}</td><td style={td}>{new Date(l.discovered_at).toLocaleDateString()}</td>
-            <td style={td}><details><summary style={{ cursor: 'pointer', color: '#93c5fd', fontWeight: 600 }}>Actions</summary><div style={{ display: 'grid', gap: 6, minWidth: 150, paddingTop: 8 }}>
-              {role === 'admin' && <><button type="button" onClick={() => void quickBlacklist('prefix', l.email)} style={smallAction}>Blacklist prefix</button><button type="button" onClick={() => void quickBlacklist('domain', l.domain)} style={smallAction}>Blacklist domain</button></>}
-              {(role === 'admin' || role === 'operator') && <button type="button" onClick={() => { setTarget(l.email); setWorkspace('suppression'); }} style={smallAction}>Suppress email</button>}
+            <td style={td}>{l.full_name || '—'}<br /><span style={{ color: '#9ca3af' }}>{l.company_name || '—'}</span></td>
+            <td style={td}>{l.domain || '—'}</td><td style={td}>{l.status}</td><td style={td}>{l.mx_valid === null ? '—' : l.mx_valid ? 'Valid' : 'Invalid'}</td><td style={td}>{new Date(l.discovered_at).toLocaleDateString()}</td>
+            <td style={td}><details><summary style={{ cursor: 'pointer', color: '#93c5fd' }}>Actions ⋯</summary><div style={{ display: 'grid', gap: 6, minWidth: 160, paddingTop: 8 }}>
+              {role === 'admin' && <><button type="button" onClick={() => void quickBlacklist('prefix', l.email)} style={{ ...button, textAlign: 'left' }}>Blacklist prefix</button><button type="button" onClick={() => void quickBlacklist('domain', l.domain)} style={{ ...button, textAlign: 'left', background: '#991b1b' }}>Blacklist domain</button></>}
+              {(role === 'admin' || role === 'operator') && <button type="button" onClick={() => { setTarget(l.email); setReason('manual'); setSection('suppression'); }} style={{ ...button, textAlign: 'left', background: '#7f1d1d' }}>Suppress email</button>}
             </div></details></td>
-          </tr>)}{!leads.length && <tr><td style={td} colSpan={8}>{busy ? 'Loading…' : 'No matching unsuppressed leads.'}</td></tr>}</tbody>
+          </tr>)}{!leads.length && <tr><td style={td} colSpan={8}>No matching leads.</td></tr>}</tbody>
         </table>
       </div>
-      <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'flex-end', marginTop: 14 }}>
-        <button disabled={offset === 0 || busy} onClick={() => setOffset(Math.max(0, offset - 50))} style={secondaryButton}>Previous</button>
-        <span style={subtle}>{total === 0 ? 0 : offset + 1}–{Math.min(total, offset + leads.length)} of {total}</span>
-        <button disabled={offset + 50 >= total || busy} onClick={() => setOffset(offset + 50)} style={secondaryButton}>Next</button>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 14 }}><button disabled={offset === 0 || busy} onClick={() => setOffset(Math.max(0, offset - 50))} style={button}>Previous</button><span style={{ color: '#9ca3af' }}>{total === 0 ? 0 : offset + 1}–{Math.min(total, offset + leads.length)} of {total}</span><button disabled={offset + 50 >= total || busy} onClick={() => setOffset(offset + 50)} style={button}>Next</button></div>
+    </>}
+
+    {section === 'blacklists' && role === 'admin' && <section style={panel}>
+      <h2 style={heading}>Blacklist management</h2><p style={muted}>Rules apply to existing and future leads. Disabling or deleting a rule does not restore leads already marked junk.</p>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '16px 0' }}>
+        <button type="button" onClick={() => setBlacklistKind('prefix')} style={{ ...button, background: blacklistKind === 'prefix' ? '#1d4ed8' : '#334155' }}>Email prefixes ({prefixRules.length})</button>
+        <button type="button" onClick={() => setBlacklistKind('domain')} style={{ ...button, background: blacklistKind === 'domain' ? '#1d4ed8' : '#334155' }}>Domains ({domainRules.length})</button>
       </div>
+      <form onSubmit={addBlacklist} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+        <input required aria-label="Blacklist pattern" placeholder={blacklistKind === 'prefix' ? 'Prefix, e.g. investors or investors*' : 'Domain, e.g. .gov or *.example.com'} value={blacklistPattern} onChange={e => setBlacklistPattern(e.target.value)} style={{ ...field, flex: '1 1 240px' }} />
+        <input required aria-label="Blacklist reason" placeholder="Reason" value={blacklistReason} onChange={e => setBlacklistReason(e.target.value)} style={{ ...field, flex: '1 1 200px' }} />
+        <button disabled={blacklistBusy} style={{ ...button, opacity: blacklistBusy ? .5 : 1 }}>Add rule</button>
+      </form>
+      <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+        <thead><tr>{['Pattern','Reason','Matched leads','Status','Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
+        <tbody>{(blacklistKind === 'prefix' ? prefixRules : domainRules).map(rule => <tr key={rule.id}><td style={td}>{rule.pattern}</td><td style={td}>{rule.reason}</td><td style={td}>{Number(rule.matched_count).toLocaleString()}</td><td style={td}>{rule.active ? 'Active' : 'Disabled'}</td><td style={td}><button type="button" onClick={() => void toggleBlacklist(blacklistKind, rule)} style={button}>{rule.active ? 'Disable' : 'Enable'}</button>{' '}<button type="button" onClick={() => void deleteBlacklist(blacklistKind, rule)} style={{ ...button, background: '#991b1b' }}>Delete</button></td></tr>)}{!(blacklistKind === 'prefix' ? prefixRules : domainRules).length && <tr><td style={td} colSpan={5}>No blacklist rules.</td></tr>}</tbody>
+      </table></div>
+      <p style={muted}>Domain shortcut: <code>.gov</code> matches .gov and country suffix variants such as .gov.uk and .gov.ca. Prefix and domain patterns support * and ? wildcards.</p>
     </section>}
 
-    {workspace === 'blacklists' && role === 'admin' && <section aria-labelledby="blacklists-heading">
-      <h2 id="blacklists-heading" style={sectionTitle}>Junk blacklist management</h2>
-      <p style={subtle}>Rules apply to existing and future leads. Disabling or deleting a rule does not restore leads already marked junk.</p>
-      <div style={panel}>
-        <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-          <button type="button" onClick={() => setBlacklistKind('prefix')} style={blacklistKind === 'prefix' ? button : secondaryButton}>Email prefixes ({prefixRules.length})</button>
-          <button type="button" onClick={() => setBlacklistKind('domain')} style={blacklistKind === 'domain' ? button : secondaryButton}>Domains ({domainRules.length})</button>
-        </div>
-        <form onSubmit={addBlacklist} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 9, marginBottom: 16 }}>
-          <input required aria-label="Blacklist pattern" placeholder={blacklistKind === 'prefix' ? 'Prefix, e.g. noreply or investors*' : 'Domain, e.g. .gov or *.example.com'} value={blacklistPattern} onChange={e => setBlacklistPattern(e.target.value)} style={field} />
-          <input required aria-label="Blacklist reason" placeholder="Reason for blacklist rule" value={blacklistReason} onChange={e => setBlacklistReason(e.target.value)} style={field} />
-          <button disabled={blacklistBusy} style={{ ...button, border: 0, cursor: 'pointer', opacity: blacklistBusy ? .5 : 1 }}>Add blacklist rule</button>
-        </form>
-        <p style={{ ...subtle, marginBottom: 14 }}>Use * for any sequence and ? for one character. Prefix patterns match the part before @ across all domains. The .gov shortcut includes .gov, .gov.uk and .gov.ca.</p>
-        <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-          <thead><tr>{['Pattern','Reason','Matched leads','Status','Created','Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
-          <tbody>{(blacklistKind === 'prefix' ? prefixRules : domainRules).map(rule => <tr key={rule.id}>
-            <td style={td}><code>{rule.pattern}</code></td><td style={td}>{rule.reason}</td><td style={td}>{Number(rule.matched_count).toLocaleString()}</td><td style={td}>{rule.active ? 'Active' : 'Disabled'}</td><td style={td}>{new Date(rule.created_at).toLocaleDateString()}</td>
-            <td style={td}><button type="button" onClick={() => void toggleBlacklist(blacklistKind, rule)} style={smallAction}>{rule.active ? 'Disable' : 'Enable'}</button>{' '}<button type="button" onClick={() => void deleteBlacklist(blacklistKind, rule)} style={{ ...smallAction, color: '#fca5a5' }}>Delete</button></td>
-          </tr>)}{!(blacklistKind === 'prefix' ? prefixRules : domainRules).length && <tr><td style={td} colSpan={6}>No blacklist rules.</td></tr>}</tbody>
-        </table></div>
-      </div>
-    </section>}
-
-    {workspace === 'suppression' && (role === 'admin' || role === 'operator') && <section aria-labelledby="suppression-heading">
-      <h2 id="suppression-heading" style={sectionTitle}>Suppression management</h2>
-      <p style={subtle}>Suppress an email address or an entire domain. Suppression is separate from junk classification and takes precedence over campaign synchronisation.</p>
-      <form onSubmit={suppress} style={{ ...panel, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10, alignItems: 'end' }}>
-        <label style={label}>Email or domain<input required aria-label="Suppression email or domain" placeholder="person@example.com or example.com" value={target} onChange={e => setTarget(e.target.value)} style={{ ...field, display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 6 }} /></label>
-        <label style={label}>Reason<input aria-label="Suppression reason" value={reason} onChange={e => setReason(e.target.value)} style={{ ...field, display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 6 }} /></label>
-        <button style={{ ...button, background: '#991b1b', border: 0, cursor: 'pointer' }}>Apply suppression</button>
+    {section === 'suppression' && (role === 'admin' || role === 'operator') && <section style={panel}>
+      <h2 style={heading}>Suppression management</h2><p style={muted}>Suppress an email address or an entire domain. Suppression is separate from junk classification and takes precedence over blacklist rules.</p>
+      <form onSubmit={suppress} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}>
+        <input required aria-label="Suppression email or domain" placeholder="Email address or domain" value={target} onChange={e => setTarget(e.target.value)} style={{ ...field, flex: '1 1 260px' }} />
+        <input aria-label="Suppression reason" placeholder="Reason" value={reason} onChange={e => setReason(e.target.value)} style={{ ...field, flex: '1 1 220px' }} />
+        <button style={{ ...button, background: '#991b1b', border: 0 }}>Apply suppression</button>
       </form>
     </section>}
 
-    {workspace === 'sync' && (role === 'admin' || role === 'operator') && <section aria-labelledby="sync-heading">
-      <h2 id="sync-heading" style={sectionTitle}>Campaign synchronisation</h2>
-      <p style={subtle}>Send selected valid and enriched LeadPulse records to a Listmonk destination. Automatic local and remote workers continue independently.</p>
-      <div style={panel}>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          <label style={label}>Listmonk destination<select aria-label="Listmonk destination list" value={listId} onChange={e => setListId(e.target.value)} style={{ ...field, display: 'block', marginTop: 6 }}>
-            <option value="">Select Listmonk list</option>{lists.map(list => <option key={list.id} value={list.id}>{list.name} ({list.subscriber_count ?? 0})</option>)}
-          </select></label>
-          <button disabled={!listId || !selected.length || syncing} onClick={() => void sync()} style={{ ...button, border: 0, cursor: 'pointer', opacity: !listId || !selected.length || syncing ? .5 : 1 }}>{syncing ? 'Syncing…' : `Push selected (${selected.length}) to Listmonk`}</button>
-          <button type="button" onClick={() => void loadLists()} style={secondaryButton}>Refresh lists</button>
-        </div>
-        {listError && <p role="status" style={{ color: '#fbbf24', fontSize: 12, marginTop: 12 }}>{listError}</p>}
-        <p style={{ ...subtle, marginTop: 14 }}>Select eligible leads in the Leads workspace first. Your selection is retained when you switch workspaces.</p>
-        <button type="button" onClick={() => setWorkspace('leads')} style={secondaryButton}>Return to Leads</button>
+    {section === 'sync' && (role === 'admin' || role === 'operator') && <section style={panel}>
+      <h2 style={heading}>Campaign synchronisation</h2><p style={muted}>Push selected valid and enriched leads to a Listmonk destination. Background local and remote workers continue independently.</p>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 16 }}>
+        <select aria-label="Listmonk destination list" value={listId} onChange={e => setListId(e.target.value)} style={field}><option value="">Select Listmonk list</option>{lists.map(list => <option key={list.id} value={list.id}>{list.name} ({list.subscriber_count ?? 0})</option>)}</select>
+        <button disabled={!listId || !selected.length || syncing} onClick={() => void sync()} style={{ ...button, opacity: !listId || !selected.length || syncing ? .5 : 1 }}>{syncing ? 'Syncing…' : `Push selected (${selected.length}) to Listmonk`}</button>
+        <button type="button" onClick={() => void loadLists()} style={{ ...button, background: '#334155' }}>Refresh lists</button>
+        {listError && <span role="status" style={{ color: '#fbbf24', fontSize: 12 }}>{listError}</span>}
       </div>
+      <p style={muted}>Select leads in the Leads area first. Only valid and enriched records can be selected for manual campaign push.</p>
     </section>}
   </main>;
 }
@@ -269,3 +263,7 @@ const label: React.CSSProperties = { color: '#cbd5e1', fontSize: 12, fontWeight:
 const panel: React.CSSProperties = { background: '#111c2e', border: '1px solid #334155', borderRadius: 10, padding: 16 };
 const th: React.CSSProperties = { textAlign: 'left', padding: 12, color: '#94a3b8', borderBottom: '1px solid #334155', whiteSpace: 'nowrap' };
 const td: React.CSSProperties = { padding: 12, borderBottom: '1px solid #1e293b', verticalAlign: 'top' };
+
+const panel: React.CSSProperties = { border: '1px solid #334155', borderRadius: 10, padding: 20, background: '#0f172a' };
+const heading: React.CSSProperties = { fontSize: 19, margin: '0 0 8px' };
+const muted: React.CSSProperties = { color: '#9ca3af', fontSize: 13, lineHeight: 1.6 };
