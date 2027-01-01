@@ -35,9 +35,9 @@ async function processLead(lead:Lead):Promise<'synced'|'skipped'|'failed'>{
   const email=normalizedEmail(lead.email);
   if(!email){
     const key=createHash('sha256').update('leadpulse:listmonk:local:'+lead.id).digest('hex');
-    await pool.query(\`INSERT INTO listmonk_local_syncs(lead_id,idempotency_key,status,last_error)
+    await pool.query(`INSERT INTO listmonk_local_syncs(lead_id,idempotency_key,status,last_error)
       VALUES($1,$2,'skipped','Invalid email address') ON CONFLICT(lead_id) DO UPDATE SET status='skipped',
-      lease_expires_at=NULL,last_error='Invalid email address',updated_at=NOW()\`,[lead.id,key]);
+      lease_expires_at=NULL,last_error='Invalid email address',updated_at=NOW()`,[lead.id,key]);
     return 'skipped';
   }
   const key=createHash('sha256').update('leadpulse:listmonk:local:'+lead.id).digest('hex');
@@ -45,7 +45,7 @@ async function processLead(lead:Lead):Promise<'synced'|'skipped'|'failed'>{
     VALUES($1,$2,'pending') ON CONFLICT(lead_id) DO NOTHING`,[lead.id,key]);
   const row=await pool.query('SELECT id,status,attempts,max_attempts,next_attempt_at FROM listmonk_local_syncs WHERE lead_id=$1',[lead.id]);
   const sync=row.rows[0];
-  if(sync.status==='synced'||sync.status==='suppressed'||sync.status==='dead_letter')return 'skipped';
+  if(sync.status==='synced'||sync.status==='suppressed'||sync.status==='skipped'||sync.status==='dead_letter')return 'skipped';
   if(sync.next_attempt_at&&new Date(sync.next_attempt_at).getTime()>Date.now())return 'skipped';
   const attempt=Number(sync.attempts)+1;
   await pool.query(`UPDATE listmonk_local_syncs SET status='processing',attempts=$2,
