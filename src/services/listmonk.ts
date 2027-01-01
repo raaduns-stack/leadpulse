@@ -37,48 +37,30 @@ export async function assertListmonkList(listId: number): Promise<void> {
 export async function upsertListmonkSubscriber(input: {
   email: string; name: string; listId?: number; listIds?: number[]; attribs: Record<string, string | number | null>;
 }): Promise<number> {
-  const search = new URLSearchParams({ search: input.email, per_page: '100' });
+  const listIds = [...new Set(input.listIds ?? (input.listId ? [input.listId] : []))];
+  if (!listIds.length || listIds.some(id => !Number.isSafeInteger(id) || id < 1)) throw new Error('At least one valid Listmonk list is required');
+  for (const listId of listIds) await assertListmonkList(listId);
+  const email = input.email.trim().toLowerCase();
+  const search = new URLSearchParams({ search: email, per_page: '100' });
   const found = await request<{ results?: ListmonkSubscriber[] }>('/api/subscribers?' + search.toString());
   const subscriber = (found?.results ?? []).find(item => item.email?.toLowerCase() === email);
-
   if (subscriber) {
-    if (subscriber.status === 'disabled' || subscriber.status === 'blocklisted' ||
-        subscriber.lists?.some(list => listIds.includes(list.id) && list.subscription_status === 'unsubscribed')) {
-      throw new Error('Subscriber is already disabled, blocklisted, or unsubscribed from a target list');
-    }
-    await request('/api/subscribers/' + subscriber.id, {
-      method: 'PATCH',
-      body: JSON.stringify({ name: input.name || email, attribs: input.attribs }),
-    });
-    await request('/api/subscribers/lists', {
-      method: 'PUT',
-      body: JSON.stringify({ ids: [subscriber.id], action: 'add', target_list_ids: listIds, status: 'confirmed' }),
-    });
+    if (subscriber.status === 'disabled' || subscriber.status === 'blocklisted' || subscriber.lists?.some(list => listIds.includes(list.id) && list.subscription_status === 'unsubscribed')) throw new Error('Subscriber is already disabled, blocklisted, or unsubscribed from a target list');
+    await request('/api/subscribers/' + subscriber.id, { method: 'PATCH', body: JSON.stringify({ name: input.name || email, attribs: input.attribs }) });
+    await request('/api/subscribers/lists', { method: 'PUT', body: JSON.stringify({ ids: [subscriber.id], action: 'add', target_list_ids: listIds, status: 'confirmed' }) });
     return subscriber.id;
   }
-
   try {
-    const created = await request<{ id: number }>('/api/subscribers', {
-      method: 'POST',
-      body: JSON.stringify({
-        email, name: input.name || email, status: 'enabled',
-        lists: listIds, attribs: input.attribs, preconfirm_subscriptions: true,
-      }),
-    });
+    const created = await request<{ id: number }>('/api/subscribers', { method: 'POST', body: JSON.stringify({ email, name: input.name || email, status: 'enabled', lists: listIds, attribs: input.attribs, preconfirm_subscriptions: true }) });
     return created.id;
   } catch (error) {
-    // Recover a concurrent create by looking up the exact address and adding only the selected list.
     const retry = await request<{ results?: ListmonkSubscriber[] }>('/api/subscribers?' + search.toString());
-    const raced = (retry?.results ?? []).find(item => item.email?.toLowerCase() === input.email.toLowerCase());
-    if (!raced || raced.status === 'disabled' || raced.status === 'blocklisted') throw error;
-    await request('/api/subscribers/lists', {
-      method: 'PUT',
-      body: JSON.stringify({ ids: [raced.id], action: 'add', target_list_ids: [input.listId], status: 'confirmed' }),
-    });
+    const raced = (retry?.results ?? []).find(item => item.email?.toLowerCase() === email);
+    if (!raced || raced.status === 'disabled' || raced.status === 'blocklisted' || raced.lists?.some(list => listIds.includes(list.id) && list.subscription_status === 'unsubscribed')) throw error;
+    await request('/api/subscribers/lists', { method: 'PUT', body: JSON.stringify({ ids: [raced.id], action: 'add', target_list_ids: listIds, status: 'confirmed' }) });
     return raced.id;
   }
 }
-
 export async function blockListmonkEmail(email: string): Promise<void> {
   const search = new URLSearchParams({ search: email, per_page: '100' });
   const found = await request<{ results?: ListmonkSubscriber[] }>('/api/subscribers?' + search.toString());
