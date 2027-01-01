@@ -137,3 +137,29 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: 'Unable to update sender IMAP configuration' }, { status: 500 });
   } finally { await pool.end(); }
 }
+
+export async function PATCH(request: NextRequest) {
+  if (!isSameOriginRequest(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  const pool = createDatabasePool();
+  try {
+    const status = await adminStatus(request, pool);
+    if (status) return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
+    const body = await request.json() as Record<string, unknown>;
+    const senderId = Number(body.senderId);
+    if (!Number.isSafeInteger(senderId) || senderId < 1) return NextResponse.json({ error: 'Invalid sender ID' }, { status: 400 });
+    const imapHost = typeof body.imapHost === 'string' ? body.imapHost.trim() : '';
+    const imapUser = typeof body.imapUser === 'string' ? body.imapUser.trim() : '';
+    const imapPassword = typeof body.imapPassword === 'string' ? body.imapPassword : '';
+    const imapPort = Number(body.imapPort ?? 993);
+    const replyToEmail = body.replyToEmail == null || body.replyToEmail === '' ? null : body.replyToEmail;
+    if (imapHost.length > 255 || imapUser.length > 255 || !Number.isInteger(imapPort) || imapPort < 1 || imapPort > 65535) return NextResponse.json({ error: 'Invalid IMAP settings' }, { status: 400 });
+    if (!imapHost || !imapUser || !imapPassword) return NextResponse.json({ error: 'IMAP host, username and app password are required' }, { status: 400 });
+    if (replyToEmail !== null && !validEmail(replyToEmail)) return NextResponse.json({ error: 'Invalid Reply-To email' }, { status: 400 });
+    const result = await pool.query(`UPDATE campaign_senders SET imap_host=$2,imap_port=$3,imap_secure=$4,imap_user=$5,imap_pass_enc=$6,reply_to_email=$7,updated_at=NOW() WHERE id=$1 RETURNING id`,
+      [senderId,imapHost,imapPort,body.imapSecure !== false,imapUser,encryptSecret(imapPassword),replyToEmail ? String(replyToEmail).trim().toLowerCase() : null]);
+    if (!result.rowCount) return NextResponse.json({ error: 'Sender not found' }, { status: 404 });
+    return NextResponse.json({ success: true }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch {
+    return NextResponse.json({ error: 'Unable to update sender inbox settings' }, { status: 500 });
+  } finally { await pool.end(); }
+}
