@@ -9,7 +9,7 @@ function config() {
   if (!base || !username || !token) throw new Error('Listmonk integration is not configured');
   const url = new URL(base);
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Invalid Listmonk URL');
-  return { base: url, authorization: 'Basic ' + Buffer.from(username + ':' + token).toString('base64') };
+  return { base: url, authorization: `token ${username}:${token}` };
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
