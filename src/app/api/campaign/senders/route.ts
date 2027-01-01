@@ -78,3 +78,24 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unable to save sender account' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
   } finally { await pool.end(); }
 }
+
+export async function PATCH(request: NextRequest) {
+  if (!isSameOriginRequest(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  const pool = createDatabasePool();
+  try {
+    const status = await adminStatus(request, pool);
+    if (status) return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
+    const body = await request.json() as Record<string, unknown>;
+    const senderId = Number(body.senderId);
+    const host = typeof body.imapHost === 'string' ? body.imapHost.trim() : '';
+    const user = typeof body.imapUser === 'string' ? body.imapUser.trim() : '';
+    const password = typeof body.imapPassword === 'string' ? body.imapPassword : '';
+    const port = Number(body.imapPort ?? 993);
+    if (!Number.isSafeInteger(senderId) || senderId < 1 || !host || host.length > 255 || !user || user.length > 255 || !Number.isInteger(port) || port < 1 || port > 65535) return NextResponse.json({ error: 'Valid sender ID, IMAP host, username and port are required' }, { status: 400 });
+    const result = await pool.query(`UPDATE campaign_senders SET imap_host=$2,imap_port=$3,imap_secure=$4,imap_user=$5,imap_pass_enc=CASE WHEN $6::text IS NULL OR $6='' THEN imap_pass_enc ELSE $7 END,updated_at=NOW() WHERE id=$1 RETURNING id,label,imap_host,imap_port,imap_secure,imap_user,(imap_pass_enc IS NOT NULL) AS imap_password_configured`, [senderId,host,port,body.imapSecure !== false,user,password || null,password ? encryptSecret(password) : null]);
+    if (!result.rowCount) return NextResponse.json({ error: 'Sender not found' }, { status: 404 });
+    return NextResponse.json({ sender: result.rows[0] }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch {
+    return NextResponse.json({ error: 'Unable to update sender inbox settings' }, { status: 500 });
+  } finally { await pool.end(); }
+}
