@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticateRequest } from '../../../../auth';
 import { isSameOriginRequest } from '../../../../csrf';
 import { createDatabasePool } from '../../../../db';
-import { encryptSecret } from '../../../../security';
+import { decryptSecret, encryptSecret } from '../../../../security';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
       imap_host,imap_port,imap_secure,imap_user,imap_pass_enc IS NOT NULL AS imap_password_configured,
       daily_limit,min_delay_seconds,max_jitter_seconds,is_active,health_status,last_sent_at,last_error
       FROM campaign_senders ORDER BY id`);
-    return NextResponse.json({ senders: result.rows }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json({ senders: result.rows.map((row) => ({ ...row, apps_script_url: row.apps_script_url_enc ? decryptSecret(row.apps_script_url_enc) : null, apps_script_url_enc: undefined })) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
     return NextResponse.json({ error: 'Unable to load sender accounts' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
   } finally { await pool.end(); }
@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
       RETURNING id,label,sender_name,sender_email,provider_type,daily_limit,min_delay_seconds,max_jitter_seconds,is_active,health_status`,
       [body.label.trim(),body.senderName.trim(),body.senderEmail.trim().toLowerCase(),replyToEmail ? String(replyToEmail).trim().toLowerCase() : null,provider,smtpHost,smtpPort,body.smtpSecure === true,smtpUser,smtpPassword ? encryptSecret(smtpPassword) : null,
-        scriptUrl,scriptSecret ? encryptSecret(scriptSecret) : null,imapHost,imapPort,body.imapSecure !== false,imapUser,imapPassword ? encryptSecret(imapPassword) : null,dailyLimit,minDelay,jitter]);
+        scriptUrl ? encryptSecret(scriptUrl) : null,scriptSecret ? encryptSecret(scriptSecret) : null,imapHost,imapPort,body.imapSecure !== false,imapUser,imapPassword ? encryptSecret(imapPassword) : null,dailyLimit,minDelay,jitter]);
     return NextResponse.json({ sender: result.rows[0] }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
   } catch {
     return NextResponse.json({ error: 'Unable to save sender account' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
@@ -111,13 +111,13 @@ export async function PATCH(request: NextRequest) {
       if (scriptUrl) { try { const url=new URL(scriptUrl); if(url.protocol!=='https:'||url.username||url.password) throw new Error(); } catch { return NextResponse.json({error:'Invalid HTTPS Apps Script URL'}, {status:400}); } }
       const result=await pool.query(`UPDATE campaign_senders SET label=$2,sender_name=$3,sender_email=$4,reply_to_email=$5,provider_type=$6,
         smtp_host=$7,smtp_port=$8,smtp_secure=$9,smtp_user=$10,smtp_pass_enc=CASE WHEN $11::text IS NULL THEN smtp_pass_enc ELSE $12 END,
-        apps_script_url_enc=CASE WHEN $13::text IS NULL THEN apps_script_url_enc ELSE $13 END,
+        apps_script_url_enc=CASE WHEN $13::text IS NULL THEN apps_script_url_enc ELSE $16 END,
         apps_script_secret_enc=CASE WHEN $14::text IS NULL THEN apps_script_secret_enc ELSE $15 END,
-        imap_host=$16,imap_port=$17,imap_secure=$18,imap_user=$19,
-        imap_pass_enc=CASE WHEN $20::text IS NULL THEN imap_pass_enc ELSE $21 END,
-        daily_limit=$22,min_delay_seconds=$23,max_jitter_seconds=$24,updated_at=NOW()
+        imap_host=$17,imap_port=$18,imap_secure=$19,imap_user=$20,
+        imap_pass_enc=CASE WHEN $21::text IS NULL THEN imap_pass_enc ELSE $22 END,
+        daily_limit=$23,min_delay_seconds=$24,max_jitter_seconds=$25,updated_at=NOW()
         WHERE id=$1 RETURNING id,label,sender_name,sender_email,provider_type,daily_limit,min_delay_seconds,max_jitter_seconds,is_active,health_status`,
-        [senderId,label,senderName,senderEmail.trim().toLowerCase(),replyToEmail?String(replyToEmail).trim().toLowerCase():null,provider,smtpHost,smtpPort,body.smtpSecure===true,smtpUser,smtpPassword, smtpPassword?encryptSecret(smtpPassword):null,scriptUrl,scriptSecret,scriptSecret?encryptSecret(scriptSecret):null,imapHost,imapPort,body.imapSecure!==false,imapUser,imapPassword,imapPassword?encryptSecret(imapPassword):null,dailyLimit,minDelay,jitter]);
+        [senderId,label,senderName,senderEmail.trim().toLowerCase(),replyToEmail?String(replyToEmail).trim().toLowerCase():null,provider,smtpHost,smtpPort,body.smtpSecure===true,smtpUser,smtpPassword, smtpPassword?encryptSecret(smtpPassword):null,scriptUrl,scriptSecret,scriptSecret?encryptSecret(scriptSecret):null,scriptUrl?encryptSecret(scriptUrl):null,imapHost,imapPort,body.imapSecure!==false,imapUser,imapPassword,imapPassword?encryptSecret(imapPassword):null,dailyLimit,minDelay,jitter]);
       if(!result.rowCount) return NextResponse.json({error:'Sender not found'}, {status:404});
       return NextResponse.json({sender:result.rows[0]}, {headers:{'Cache-Control':'no-store'}});
     }
