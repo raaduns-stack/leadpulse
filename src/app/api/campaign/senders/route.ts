@@ -78,3 +78,88 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unable to save sender account' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
   } finally { await pool.end(); }
 }
+
+export async function PATCH(request: NextRequest) {
+  if (!isSameOriginRequest(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  const pool = createDatabasePool();
+  try {
+    const status = await adminStatus(request, pool);
+    if (status) return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
+    const body = await request.json() as Record<string, unknown>;
+    const senderId = Number(body.senderId);
+    if (!Number.isSafeInteger(senderId) || senderId < 1) return NextResponse.json({ error: 'Invalid sender ID' }, { status: 400 });
+    if (typeof body.label !== 'string' || !body.label.trim() || body.label.length > 120 || typeof body.senderName !== 'string' || !body.senderName.trim() || body.senderName.length > 255 || !validEmail(body.senderEmail)) return NextResponse.json({ error: 'Invalid sender details' }, { status: 400 });
+    const replyToEmail = body.replyToEmail == null || body.replyToEmail === '' ? null : body.replyToEmail;
+    if (replyToEmail !== null && !validEmail(replyToEmail)) return NextResponse.json({ error: 'Invalid Reply-To email' }, { status: 400 });
+    const dailyLimit = Number(body.dailyLimit ?? 100), minDelay = Number(body.minDelaySeconds ?? 45), jitter = Number(body.maxJitterSeconds ?? 30);
+    if (![dailyLimit,minDelay,jitter].every(Number.isSafeInteger) || dailyLimit < 1 || dailyLimit > 100000 || minDelay < 0 || minDelay > 86400 || jitter < 0 || jitter > 86400) return NextResponse.json({ error: 'Invalid sender quota or pacing settings' }, { status: 400 });
+    const imapHost = typeof body.imapHost === 'string' && body.imapHost.trim() ? body.imapHost.trim() : null;
+    const imapUser = typeof body.imapUser === 'string' && body.imapUser.trim() ? body.imapUser.trim() : null;
+    const imapPassword = typeof body.imapPassword === 'string' && body.imapPassword ? body.imapPassword : null;
+    if (imapHost && imapHost.length > 255) return NextResponse.json({ error: 'Invalid IMAP host' }, { status: 400 });
+    if ((imapHost || imapUser || imapPassword) && !(imapHost && imapUser && (imapPassword || (await pool.query('SELECT imap_pass_enc FROM campaign_senders WHERE id=$1',[senderId])).rows[0]?.imap_pass_enc))) return NextResponse.json({ error: 'IMAP host, username and password must be supplied together' }, { status: 400 });
+    const imapPort = Number(body.imapPort ?? 993);
+    if (!Number.isInteger(imapPort) || imapPort < 1 || imapPort > 65535) return NextResponse.json({ error: 'Invalid IMAP port' }, { status: 400 });
+    const smtpPassword = typeof body.smtpPassword === 'string' && body.smtpPassword ? encryptSecret(body.smtpPassword) : null;
+    const scriptSecret = typeof body.appsScriptSecret === 'string' && body.appsScriptSecret ? encryptSecret(body.appsScriptSecret) : null;
+    const scriptUrl = typeof body.appsScriptUrl === 'string' && body.appsScriptUrl.trim() ? body.appsScriptUrl.trim() : null;
+    if (scriptUrl) { try { const url=new URL(scriptUrl); if(url.protocol!=='https:' || url.username || url.password) throw new Error(); } catch { return NextResponse.json({error:'Invalid Apps Script URL'},{status:400}); } }
+    const result = await pool.query(`UPDATE campaign_senders SET label=$2,sender_name=$3,sender_email=$4,reply_to_email=$5,
+      imap_host=$6,imap_port=$7,imap_secure=$8,imap_user=$9,imap_pass_enc=COALESCE($10,imap_pass_enc),
+      smtp_pass_enc=COALESCE($11,smtp_pass_enc),apps_script_url_enc=COALESCE($12,apps_script_url_enc),apps_script_secret_enc=COALESCE($13,apps_script_secret_enc),
+      daily_limit=$14,min_delay_seconds=$15,max_jitter_seconds=$16,updated_at=NOW() WHERE id=$1 RETURNING id,label,sender_email`,
+      [senderId,body.label.trim(),body.senderName.trim(),body.senderEmail.trim().toLowerCase(),replyToEmail?String(replyToEmail).trim().toLowerCase():null,
+       imapHost,imapPort,body.imapSecure!==false,imapUser,imapPassword?encryptSecret(imapPassword):null,smtpPassword,scriptUrl?encryptSecret(scriptUrl):null,scriptSecret,dailyLimit,minDelay,jitter]);
+    if (!result.rowCount) return NextResponse.json({error:'Sender not found'},{status:404});
+    return NextResponse.json({sender:result.rows[0]},{headers:{'Cache-Control':'no-store'}});
+  } catch { return NextResponse.json({error:'Unable to update sender account'},{status:500}); }
+  finally { await pool.end(); }
+}
+
+export async function PUT(request: NextRequest) {
+  if (!isSameOriginRequest(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  const pool = createDatabasePool();
+  try {
+    const status = await adminStatus(request, pool);
+    if (status) return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
+    const body = await request.json() as Record<string, unknown>;
+    const senderId = Number(body.senderId);
+    const imapHost = typeof body.imapHost === 'string' ? body.imapHost.trim() : '';
+    const imapUser = typeof body.imapUser === 'string' ? body.imapUser.trim() : '';
+    const imapPassword = typeof body.imapPassword === 'string' ? body.imapPassword : '';
+    const imapPort = Number(body.imapPort ?? 993);
+    if (!Number.isSafeInteger(senderId) || senderId < 1) return NextResponse.json({ error: 'Invalid sender ID' }, { status: 400 });
+    if (!imapHost || imapHost.length > 255 || !imapUser || imapUser.length > 255 || !imapPassword || !Number.isInteger(imapPort) || imapPort < 1 || imapPort > 65535) return NextResponse.json({ error: 'IMAP host, username, password and valid port are required' }, { status: 400 });
+    const result = await pool.query(`UPDATE campaign_senders SET imap_host=$2,imap_port=$3,imap_secure=$4,imap_user=$5,imap_pass_enc=$6,updated_at=NOW() WHERE id=$1 RETURNING id`, [senderId,imapHost,imapPort,body.imapSecure !== false,imapUser,encryptSecret(imapPassword)]);
+    if (!result.rowCount) return NextResponse.json({ error: 'Sender not found' }, { status: 404 });
+    return NextResponse.json({ success: true }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch {
+    return NextResponse.json({ error: 'Unable to update sender IMAP configuration' }, { status: 500 });
+  } finally { await pool.end(); }
+}
+
+export async function PATCH(request: NextRequest) {
+  if (!isSameOriginRequest(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  const pool = createDatabasePool();
+  try {
+    const status = await adminStatus(request, pool);
+    if (status) return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
+    const body = await request.json() as Record<string, unknown>;
+    const senderId = Number(body.senderId);
+    if (!Number.isSafeInteger(senderId) || senderId < 1) return NextResponse.json({ error: 'Invalid sender ID' }, { status: 400 });
+    const imapHost = typeof body.imapHost === 'string' ? body.imapHost.trim() : '';
+    const imapUser = typeof body.imapUser === 'string' ? body.imapUser.trim() : '';
+    const imapPassword = typeof body.imapPassword === 'string' ? body.imapPassword : '';
+    const imapPort = Number(body.imapPort ?? 993);
+    const replyToEmail = body.replyToEmail == null || body.replyToEmail === '' ? null : body.replyToEmail;
+    if (imapHost.length > 255 || imapUser.length > 255 || !Number.isInteger(imapPort) || imapPort < 1 || imapPort > 65535) return NextResponse.json({ error: 'Invalid IMAP settings' }, { status: 400 });
+    if (!imapHost || !imapUser || !imapPassword) return NextResponse.json({ error: 'IMAP host, username and app password are required' }, { status: 400 });
+    if (replyToEmail !== null && !validEmail(replyToEmail)) return NextResponse.json({ error: 'Invalid Reply-To email' }, { status: 400 });
+    const result = await pool.query(`UPDATE campaign_senders SET imap_host=$2,imap_port=$3,imap_secure=$4,imap_user=$5,imap_pass_enc=$6,reply_to_email=$7,updated_at=NOW() WHERE id=$1 RETURNING id`,
+      [senderId,imapHost,imapPort,body.imapSecure !== false,imapUser,encryptSecret(imapPassword),replyToEmail ? String(replyToEmail).trim().toLowerCase() : null]);
+    if (!result.rowCount) return NextResponse.json({ error: 'Sender not found' }, { status: 404 });
+    return NextResponse.json({ success: true }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch {
+    return NextResponse.json({ error: 'Unable to update sender inbox settings' }, { status: 500 });
+  } finally { await pool.end(); }
+}
