@@ -7,7 +7,7 @@ test('country normalization maps common country codes and aliases to stable name
   assert.equal(normalizeCountryName('USA'),'United States');
   assert.equal(normalizeCountryName('United States of America'),'United States');
   assert.equal(normalizeCountryName('canada'),'Canada');
-  assert.equal(normalizeCountryName(''),'null');
+  assert.equal(normalizeCountryName(''),null);
 });
 
 test('subscriber email identity is trimmed and case-normalized',()=>{
