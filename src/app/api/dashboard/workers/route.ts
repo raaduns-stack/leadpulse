@@ -39,14 +39,15 @@ export async function GET(request: NextRequest) {
     const workers = monitoredProcesses.map(({ name, label }) => {
       const process = byName.get(name);
       const env = process?.pm2_env;
+      const pmUptime = env?.pm_uptime;
       return {
         name,
         label,
         status: env?.status ?? 'not_registered',
         pid: Number.isInteger(process?.pid) && Number(process?.pid) > 0 ? process?.pid : null,
         restarts: Number.isFinite(env?.restart_time) ? env.restart_time : null,
-        uptimeMs: env?.status === 'online' && Number.isFinite(env.pm_uptime)
-          ? Math.max(0, Date.now() - Number(env.pm_uptime))
+        uptimeMs: env?.status === 'online' && Number.isFinite(pmUptime)
+          ? Math.max(0, Date.now() - Number(pmUptime))
           : null,
       };
     });
