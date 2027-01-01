@@ -45,7 +45,7 @@ async function suppressed(email:string,domain:string):Promise<boolean> {
   return r.rowCount>0;
 }
 async function mark(id:number,status:string,patch:Record<string,unknown>={}):Promise<void> {
-  const fields={status,...patch,updated_at:new Date()};
+  const fields={status,...(status==='processing'?{}:{lease_expires_at:null}),...patch,updated_at:new Date()};
   const keys=Object.keys(fields); const values=Object.values(fields);
   await pool.query(`UPDATE listmonk_source_syncs SET ${keys.map((k,i)=>`${k}=$${i+2}`).join(',')} WHERE id=$1`,[id,...values]);
 }
@@ -121,7 +121,7 @@ async function enqueueRemote(batch:number):Promise<void> {
       const schema=settings.source_db_schema ? '"'+String(settings.source_db_schema).replace(/"/g,'""')+'".' : '';
       const pgTable=schema+'"'+String(settings.source_db_table).replace(/"/g,'""')+'"';
       const pgProjection=Object.entries(columns).filter(([,v])=>v).map(([k,v])=>'"'+String(v).replace(/"/g,'""')+'" AS "'+k+'"').join(',');
-      const q=await client.query(`SELECT ${pgProjection} FROM ${pgTable} WHERE "${idColumn}"::text > $1 ORDER BY "${idColumn}" ASC LIMIT $2`,[cursor,batch]);
+      const q=await client.query(`SELECT ${pgProjection} FROM ${pgTable} WHERE "${idColumn}"::bigint > $1::bigint ORDER BY "${idColumn}" ASC LIMIT $2`,[cursor,batch]);
       rows=q.rows;
     } finally { await client.end(); }
   } else {
@@ -156,6 +156,7 @@ export async function runListmonkSyncWorker(source:Source):Promise<void> {
     if(!lock.rows[0]?.locked) throw new Error('Another '+source+' worker already holds the lock');
     const once=process.argv.includes('--once');
     while(!stopping) {
+      await pool.query("UPDATE listmonk_source_syncs SET status=CASE WHEN attempts>=max_attempts THEN 'dead_letter' ELSE 'failed' END,lease_expires_at=NULL,next_attempt_at=CASE WHEN attempts>=max_attempts THEN NULL ELSE NOW() END,last_error='Recovered expired sync lease',updated_at=NOW() WHERE source=$1 AND status='processing' AND lease_expires_at<=NOW()",[source]);
       const config=(await pool.query('SELECT listmonk_remote_daily_limit,listmonk_local_daily_limit,listmonk_sync_batch_size FROM system_settings WHERE id=1')).rows[0];
       if(!config) throw new Error('System settings are not initialized');
       const limit=Number(source==='remote_mariadb'?config.listmonk_remote_daily_limit:config.listmonk_local_daily_limit);
