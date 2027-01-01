@@ -7,6 +7,7 @@
 
 ## Database & Runtime Boundaries
 - Single PostgreSQL 17 instance and persistent application database (`leadpulse_uk`); Listmonk is isolated in schema `listmonk` with a least-privilege role. No second DB/container/volume or persistent staging/dev DB.
+- Production migration backups must be full custom-format dumps of `leadpulse_uk`, including both `public` and `listmonk`; verify both schemas are present in the archive before applying migrations.
 - Application roots: `/opt/leadpulse` and `/opt/campaign-engine`.
 - CI integration tests may only use an ephemeral runner-scoped PostgreSQL service (`leadpulse_ci`).
 - Merging an approved PR to `main` triggers production deployment; no separate deployment approval.
