@@ -30,7 +30,7 @@ function countryName(value:unknown):string|null {
 }
 function domainName(value:unknown,fallback:string):string {
   const raw=clean(value); if(!raw) return fallback;
-  try { const url=new URL(/^https?:\\/\\//i.test(raw)?raw:'https://'+raw); return url.hostname.toLowerCase().replace(/^www\\./,'') || fallback; } catch { return fallback; }
+  try { const url=new URL(/^https?:\/\//i.test(raw)?raw:'https://'+raw); return url.hostname.toLowerCase().replace(/^www\./,'') || fallback; } catch { return fallback; }
 }
 function countryFromLocation(value:unknown):string|null {
   const raw=clean(value); if(!raw) return null;
