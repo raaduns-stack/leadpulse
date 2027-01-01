@@ -86,6 +86,41 @@ export async function PATCH(request: NextRequest) {
     const status = await adminStatus(request, pool);
     if (status) return NextResponse.json({ error: status === 401 ? 'Unauthorized' : 'Forbidden' }, { status });
     const body = await request.json() as Record<string, unknown>;
+    if (body.action === 'update_sender') {
+      const senderId = Number(body.senderId);
+      const provider = body.providerType;
+      const label = typeof body.label === 'string' ? body.label.trim() : '';
+      const senderName = typeof body.senderName === 'string' ? body.senderName.trim() : '';
+      const senderEmail = body.senderEmail;
+      const replyToEmail = body.replyToEmail == null || body.replyToEmail === '' ? null : body.replyToEmail;
+      if (!Number.isSafeInteger(senderId) || senderId < 1 || !['custom_smtp','google_apps_script'].includes(String(provider)) || !label || label.length > 120 || !senderName || senderName.length > 255 || !validEmail(senderEmail) || (replyToEmail !== null && !validEmail(replyToEmail))) return NextResponse.json({error:'Invalid sender details'}, {status:400});
+      const dailyLimit=Number(body.dailyLimit), minDelay=Number(body.minDelaySeconds), jitter=Number(body.maxJitterSeconds);
+      const smtpHost=typeof body.smtpHost==='string'&&body.smtpHost.trim()?body.smtpHost.trim():null;
+      const smtpUser=typeof body.smtpUser==='string'&&body.smtpUser.trim()?body.smtpUser.trim():null;
+      const smtpPassword=typeof body.smtpPassword==='string'&&body.smtpPassword?body.smtpPassword:null;
+      const scriptUrl=typeof body.appsScriptUrl==='string'&&body.appsScriptUrl.trim()?body.appsScriptUrl.trim():null;
+      const scriptSecret=typeof body.appsScriptSecret==='string'&&body.appsScriptSecret?body.appsScriptSecret:null;
+      const imapHost=typeof body.imapHost==='string'&&body.imapHost.trim()?body.imapHost.trim():null;
+      const imapUser=typeof body.imapUser==='string'&&body.imapUser.trim()?body.imapUser.trim():null;
+      const imapPassword=typeof body.imapPassword==='string'&&body.imapPassword?body.imapPassword:null;
+      const smtpPort=Number(body.smtpPort), imapPort=Number(body.imapPort);
+      if (![dailyLimit,minDelay,jitter].every(Number.isSafeInteger) || dailyLimit<1 || dailyLimit>100000 || minDelay<0 || minDelay>86400 || jitter<0 || jitter>86400 || !Number.isInteger(smtpPort) || smtpPort<1 || smtpPort>65535 || !Number.isInteger(imapPort) || imapPort<1 || imapPort>65535) return NextResponse.json({error:'Invalid sender quota, pacing or port settings'}, {status:400});
+      if (provider==='custom_smtp' && (!smtpHost || !smtpUser || (!smtpPassword && body.smtpPasswordConfigured!==true))) return NextResponse.json({error:'SMTP host and username are required; enter a password only when replacing the saved password'}, {status:400});
+      if (provider==='google_apps_script' && !scriptUrl && body.appsScriptConfigured!==true) return NextResponse.json({error:'Apps Script Web App URL is required'}, {status:400});
+      if ([imapHost,imapUser,imapPassword].some(Boolean) && !(imapHost&&imapUser&&(imapPassword||body.imapPasswordConfigured===true))) return NextResponse.json({error:'IMAP host, username and password must be supplied together'}, {status:400});
+      if (scriptUrl) { try { const url=new URL(scriptUrl); if(url.protocol!=='https:'||url.username||url.password) throw new Error(); } catch { return NextResponse.json({error:'Invalid HTTPS Apps Script URL'}, {status:400}); } }
+      const result=await pool.query(`UPDATE campaign_senders SET label=$2,sender_name=$3,sender_email=$4,reply_to_email=$5,provider_type=$6,
+        smtp_host=$7,smtp_port=$8,smtp_secure=$9,smtp_user=$10,smtp_pass_enc=CASE WHEN $11::text IS NULL THEN smtp_pass_enc ELSE $12 END,
+        apps_script_url_enc=CASE WHEN $13::text IS NULL THEN apps_script_url_enc ELSE $13 END,
+        apps_script_secret_enc=CASE WHEN $14::text IS NULL THEN apps_script_secret_enc ELSE $15 END,
+        imap_host=$16,imap_port=$17,imap_secure=$18,imap_user=$19,
+        imap_pass_enc=CASE WHEN $20::text IS NULL THEN imap_pass_enc ELSE $21 END,
+        daily_limit=$22,min_delay_seconds=$23,max_jitter_seconds=$24,updated_at=NOW()
+        WHERE id=$1 RETURNING id,label,sender_name,sender_email,provider_type,daily_limit,min_delay_seconds,max_jitter_seconds,is_active,health_status`,
+        [senderId,label,senderName,senderEmail.trim().toLowerCase(),replyToEmail?String(replyToEmail).trim().toLowerCase():null,provider,smtpHost,smtpPort,body.smtpSecure===true,smtpUser,smtpPassword, smtpPassword?encryptSecret(smtpPassword):null,scriptUrl,scriptSecret,scriptSecret?encryptSecret(scriptSecret):null,imapHost,imapPort,body.imapSecure!==false,imapUser,imapPassword,imapPassword?encryptSecret(imapPassword):null,dailyLimit,minDelay,jitter]);
+      if(!result.rowCount) return NextResponse.json({error:'Sender not found'}, {status:404});
+      return NextResponse.json({sender:result.rows[0]}, {headers:{'Cache-Control':'no-store'}});
+    }
     const senderId = Number(body.senderId);
     const host = typeof body.imapHost === 'string' ? body.imapHost.trim() : '';
     const user = typeof body.imapUser === 'string' ? body.imapUser.trim() : '';
