@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
     const senderId = /^[0-9]+$/.test(rawSenderId) ? Number(rawSenderId) : NaN;
     if (!Number.isSafeInteger(senderId) || senderId < 1) return NextResponse.json({ error: 'Sender ID is invalid. Refresh the sender list and try again.' }, { status: 400 });
     const recipient = typeof body.recipient === 'string' ? body.recipient.trim() : '';
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recipient)) return NextResponse.json({ error: 'Enter a valid test recipient email address.' }, { status: 400 });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) return NextResponse.json({ error: 'Enter a valid test recipient email address.' }, { status: 400 });
     reservation = await reserveSender(pool, recipient, `test-${randomUUID()}`, null, senderId);
     if (!reservation) return NextResponse.json({ error: 'Sender is suppressed, inactive, over quota or cooling down' }, { status: 409 });
     const messageId = await dispatchMessage(pool, reservation, { to: body.recipient, subject: 'LeadPulse sender connection test', text: 'This is a test message from your LeadPulse sender configuration.' });
