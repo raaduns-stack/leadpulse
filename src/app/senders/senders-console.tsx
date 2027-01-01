@@ -13,7 +13,8 @@ export default function SendersConsole() {
   const editImap = (s:Sender)=>{setEditingSender(s);setImapForm({host:s.imap_host??'',port:String(s.imap_port??993),user:s.imap_user??'',password:'',secure:s.imap_secure!==false});setNotice('');};
   const saveImap = async(e:React.FormEvent)=>{e.preventDefault();if(!editingSender)return;setBusy(true);setNotice('');setNoticeError(false);try{const r=await fetch('/api/campaign/senders',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({senderId:String(editingSender.id),imapHost:imapForm.host,imapPort:Number(imapForm.port),imapUser:imapForm.user,imapPassword:imapForm.password,imapSecure:imapForm.secure})});const d=await r.json();if(!r.ok)throw new Error(d.error??'IMAP update failed');setEditingSender(null);setNotice('Reply and bounce inbox settings saved.');await load();}catch(e){setNotice(e instanceof Error?e.message:'IMAP update failed');setNoticeError(true);}finally{setBusy(false);}};
   const test = async(id:number)=>{if(!recipient.trim()){setNotice('Enter the test recipient email first.');return;}setBusy(true);setNotice('');setNoticeError(false);try{const r=await fetch('/api/campaign/senders/test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({senderId:String(id),recipient:recipient.trim()})});const d=await r.json();if(!r.ok)throw new Error(d.error??'Test failed');setNotice('Test email accepted by sender.');await load();}catch(e){setNotice(e instanceof Error?e.message:'Test failed');setNoticeError(true);}finally{setBusy(false);}};
-  const code = `const SHARED_SECRET = 'PASTE_THE_SAME_SECRET_IN_LEADPULSE';
+  const code = `// Keep this value identical to the Shared secret saved in LeadPulse.
+const SHARED_SECRET = 'PASTE_THE_SAME_SECRET_IN_LEADPULSE';
 
 function doPost(e) {
   try {
@@ -30,8 +31,10 @@ function doPost(e) {
       });
     }
 
-    const body = data.text || data.body;
-    if (!data.to || !data.subject || !body) {
+    // LeadPulse sends the message text in data.text. data.body is retained as a
+    // compatibility fallback for direct/manual webhook calls.
+    const plainTextBody = data.text || data.body;
+    if (!data.to || !data.subject || !plainTextBody) {
       throw new Error("Recipient, subject and plain-text body are required");
     }
 
@@ -41,8 +44,8 @@ function doPost(e) {
     if (data.bcc) options.bcc = data.bcc;
     if (data.replyTo) options.replyTo = data.replyTo;
 
-    // Deliberately send plain text only. The html field is ignored.
-    GmailApp.sendEmail(data.to, data.subject, body, options);
+    // Deliberately send plain text only. Ignore LeadPulse's optional html field.
+    GmailApp.sendEmail(data.to, data.subject, plainTextBody, options);
 
     return jsonResponse({
       status: "success",
