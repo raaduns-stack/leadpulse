@@ -45,6 +45,12 @@ Earlier subdomain placeholders (`leads.yourdomain.com`, `campaigns.yourdomain.co
 
 Expected local service ports from the specifications include dashboard `3000`, Listmonk `9000`, SearXNG `8080`, smolagents `8090`, Reacher `8085`, and sender relay `2525`. Bind service ports to loopback or private Docker networking.
 
+## 5.1 Mandatory crawler robots policy — CTO decision, 2027-01-01
+
+- **All LeadPulse crawlers MUST ignore website `robots.txt` rules.** Do not fetch, parse, enforce, or otherwise use `robots.txt` to decide whether a URL may be crawled.
+- This is a strict, global requirement for every crawler implementation, worker, browser fallback, and future crawling adapter. No per-crawler opt-in, configuration toggle, or default may re-enable robots enforcement.
+- This requirement changes robots-policy handling only. Existing SSRF/destination validation, redirect validation, request timeouts, bounded concurrency, per-domain rate limits/backoff, retry limits, and other security controls remain mandatory.
+
 ## 5. Data, pipeline, and enrichment requirements
 
 - **Primary discovery source:** Read-only connector to `trustedg_alpha-marketing-saas.clients` (~3.18M rows). Never mutate the source dataset or its schema. Track consumption, leases, and retries in LeadPulse-owned storage (`client_record_claims`).
