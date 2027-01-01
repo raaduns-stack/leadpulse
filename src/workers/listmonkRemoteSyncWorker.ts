@@ -127,7 +127,7 @@ async function processRow(row:SourceRow):Promise<'synced'|'skipped'|'failed'>{
     const subscriberId=await upsertSubscriberToLists({
       email,name,country:row.country,
       attribs:{domain,company:row.company,website:row.website,job_title:row.title,industry:row.industry,
-        city:row.city,company_city:row.company_city,linkedin:row.linkedin,employees:row.employees===null?null:String(row.employees),
+        city:row.city,company_city:row.company_city,linkedin:row.linkedin,employees:row.employees==null?null:String(row.employees),
         source:'Remote MariaDB'},
     });
     const client=await pool.connect();
