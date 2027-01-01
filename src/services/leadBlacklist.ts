@@ -7,7 +7,6 @@ export function normalizeBlacklistPattern(value: string, kind: BlacklistKind): s
   let pattern = value.trim().toLowerCase();
   if (kind === 'domain') {
     pattern = pattern.replace(/^\.+/, '').replace(/\.+$/, '');
-    if (pattern.startsWith('.')) pattern = '*' + pattern;
     if (pattern === 'gov') pattern = '*.gov';
     if (!pattern.includes('*') && !pattern.includes('?')) {
       if (!/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i.test(pattern)) {
@@ -24,32 +23,20 @@ export function normalizeBlacklistPattern(value: string, kind: BlacklistKind): s
 }
 
 export function matchesBlacklistPattern(value: string, rawPattern: string, kind: BlacklistKind): boolean {
-  const candidate = value.trim().toLowerCase().replace(/^\\.+|\\.+$/g, '');
+  const candidate = value.trim().toLowerCase().replace(/^\.+|\.+$/g, '');
   const pattern = normalizeBlacklistPattern(rawPattern, kind);
   if (!candidate) return false;
   if (pattern === '*') return true;
   if (kind === 'domain' && pattern === '*.gov') {
-    return /^[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.gov(?:\\.[a-z0-9-]+)*$/i.test(candidate);
+    return /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.gov(?:\.[a-z0-9-]+)*$/i.test(candidate);
   }
-  const escaped = pattern.replace(/[.+^$(){}|[\\]\\\\]/g, '\\\\export async function findBlacklistMatch');
-  const regex = new RegExp('^' + escaped.replace(/\\*/g, '.*').replace(/\\?/g, '.') + '(pool: Pool, email: string, domain?: string): Promise<BlacklistMatch | null> {
-  const normalizedEmail = email.trim().toLowerCase();
-  const local = normalizedEmail.split('@')[0] ?? '';
-  const normalizedDomain = (domain ?? normalizedEmail.split('@')[1] ?? '').trim().toLowerCase();
-  const prefix = await pool.query(
-    `SELECT id,pattern,reason FROM lead_email_prefix_blacklist
-      WHERE active AND public.leadpulse_blacklist_match($1,pattern,'prefix')
-      ORDER BY id LIMIT 1`, [local]);
-  if (prefix.rows[0]) return { kind: 'prefix', id: Number(prefix.rows[0].id), pattern: prefix.rows[0].pattern, reason: prefix.rows[0].reason };
-  const blockedDomain = await pool.query(
-    `SELECT id,pattern,reason FROM lead_domain_blacklist
-      WHERE active AND public.leadpulse_blacklist_match($1,pattern,'domain')
-      ORDER BY id LIMIT 1`, [normalizedDomain]);
-  if (blockedDomain.rows[0]) return { kind: 'domain', id: Number(blockedDomain.rows[0].id), pattern: blockedDomain.rows[0].pattern, reason: blockedDomain.rows[0].reason };
-  return null;
-}
-, 'i');
-  return regex.test(candidate);
+  let source = '^';
+  for (const ch of pattern) {
+    if (ch === '*') source += '.*';
+    else if (ch === '?') source += '.';
+    else source += '.+^$(){}|[]\\'.includes(ch) ? '\\' + ch : ch;
+  }
+  return new RegExp(source + '$', 'i').test(candidate);
 }
 
 export async function findBlacklistMatch(pool: Pool, email: string, domain?: string): Promise<BlacklistMatch | null> {
@@ -57,14 +44,14 @@ export async function findBlacklistMatch(pool: Pool, email: string, domain?: str
   const local = normalizedEmail.split('@')[0] ?? '';
   const normalizedDomain = (domain ?? normalizedEmail.split('@')[1] ?? '').trim().toLowerCase();
   const prefix = await pool.query(
-    `SELECT id,pattern,reason FROM lead_email_prefix_blacklist
+    \`SELECT id,pattern,reason FROM lead_email_prefix_blacklist
       WHERE active AND public.leadpulse_blacklist_match($1,pattern,'prefix')
-      ORDER BY id LIMIT 1`, [local]);
+      ORDER BY id LIMIT 1\`, [local]);
   if (prefix.rows[0]) return { kind: 'prefix', id: Number(prefix.rows[0].id), pattern: prefix.rows[0].pattern, reason: prefix.rows[0].reason };
   const blockedDomain = await pool.query(
-    `SELECT id,pattern,reason FROM lead_domain_blacklist
+    \`SELECT id,pattern,reason FROM lead_domain_blacklist
       WHERE active AND public.leadpulse_blacklist_match($1,pattern,'domain')
-      ORDER BY id LIMIT 1`, [normalizedDomain]);
+      ORDER BY id LIMIT 1\`, [normalizedDomain]);
   if (blockedDomain.rows[0]) return { kind: 'domain', id: Number(blockedDomain.rows[0].id), pattern: blockedDomain.rows[0].pattern, reason: blockedDomain.rows[0].reason };
   return null;
 }
