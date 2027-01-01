@@ -136,7 +136,7 @@ async function enrichAndPersist(lead: Lead, config: Settings, verification: Veri
       location=COALESCE(EXCLUDED.location,enrichment_company_cache.location),
       linkedin_url=COALESCE(EXCLUDED.linkedin_url,enrichment_company_cache.linkedin_url),enriched_at=NOW()`,
       [lead.domain,result.full_name??null,result.job_title??null,result.company_name??null,result.industry??null,result.employee_count??null,result.location??null,result.linkedin_url??null]);
-    if (result) await updateLead(lead,{status:'enriched',mx_valid:true,smtp_status:verification,
+    if (result) await updateLead(lead,{status:verification === 'catch_all' ? 'catch_all' : 'enriched',mx_valid:true,smtp_status:verification,
       full_name:result.full_name??null,job_title:result.job_title??null,company_name:result.company_name??null,
       industry:result.industry??null,employee_count:result.employee_count??null,location:result.location??null,
       linkedin_url:result.linkedin_url??null,enriched_at:new Date(),error_message:null,available_at:null});
