@@ -59,6 +59,7 @@ async function processLead(lead:Lead):Promise<'synced'|'skipped'|'failed'>{
     if(blocked.rowCount){
       await pool.query(`UPDATE listmonk_local_syncs SET status='suppressed',lease_expires_at=NULL,
         last_error='Suppression list match',updated_at=NOW() WHERE id=$1`,[sync.id]);
+      await pool.query("UPDATE extracted_emails SET status='suppressed',locked_at=NULL,lease_expires_at=NULL,updated_at=NOW() WHERE id=$1",[lead.id]);
       return 'skipped';
     }
     const subscriberId=await upsertSubscriberToLists({
