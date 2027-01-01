@@ -31,6 +31,7 @@ The earlier Gate 5 baseline observed zero active Listmonk lists and subscribers.
 - No staging/development database and no new persistent database.
 - No source dataset writes.
 - Subscriber workers are registered in PM2 but require a successfully applied migration, configured Listmonk API and source connector before they can sync. Production subscriber counts and worker health must be verified after deployment.
+- Worker lock ownership uses a dedicated PostgreSQL session for advisory-lock acquisition/release. The remote worker retains its source-ID high-water cursor after reaching the end of the table, avoiding repeated full-source rescans; newly appended higher IDs remain discoverable.
 
 
 ## Admin-managed junk blacklists — CTO decision, 2027-01-01
