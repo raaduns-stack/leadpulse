@@ -2,7 +2,8 @@ import { randomInt } from 'node:crypto';
 import { createDatabasePool } from '../db.ts';
 import { decryptSecret } from '../security.ts';
 import { isFreeWebmail, scrubEmail } from '../emailScrubber.ts';
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
+import { reapExpiredLeadLeases } from './leaseRecovery.ts';
 
 type Settings = {
   filter_role_based_emails: boolean; reacher_enabled: boolean; reacher_endpoint_url: string | null;
@@ -27,10 +28,8 @@ async function settings(): Promise<Settings> {
   return r.rows[0] as Settings;
 }
 
-async function reapExpired(client: PoolClient): Promise<void> {
-  await client.query(`UPDATE extracted_emails SET status='pending', locked_at=NULL, lease_expires_at=NULL,
-    error_message='Recovered expired Gate 4 lease', updated_at=NOW()
-    WHERE status='processing' AND lease_expires_at < NOW()`);
+async function reapExpired(client: import('pg').PoolClient): Promise<void> {
+  await reapExpiredLeadLeases(client);
 }
 
 async function claimBatch(limit: number, leaseSeconds: number): Promise<Lead[]> {
@@ -39,7 +38,7 @@ async function claimBatch(limit: number, leaseSeconds: number): Promise<Lead[]> 
     await client.query('BEGIN');
     await reapExpired(client);
     const result = await client.query<Lead>(`WITH picked AS (
-      SELECT id FROM extracted_emails WHERE status='pending'
+      SELECT id FROM extracted_emails WHERE status='pending' AND (available_at IS NULL OR available_at <= NOW())
       ORDER BY discovered_at, id FOR UPDATE SKIP LOCKED LIMIT $1
     )
     UPDATE extracted_emails e SET status='processing', locked_at=NOW(),
@@ -189,8 +188,12 @@ async function processLead(lead: Lead, config: Settings): Promise<void> {
         error_message:error instanceof Error ? error.message.slice(0,500) : 'Enrichment unavailable'});
     }
   } catch (error) {
-    await pool.query(`UPDATE extracted_emails SET status=CASE WHEN retry_count+1 >= 3 THEN 'failed' ELSE 'pending' END,
-      retry_count=retry_count+1,error_message=$2,locked_at=NULL,lease_expires_at=NULL,updated_at=NOW()
+    await pool.query(`UPDATE extracted_emails SET
+      status=CASE WHEN retry_count+1 >= max_retries THEN 'dead_letter' ELSE 'pending' END,
+      retry_count=retry_count+1,
+      available_at=CASE WHEN retry_count+1 >= max_retries THEN NULL
+        ELSE NOW()+make_interval(secs => LEAST(3600,15*power(2,LEAST(retry_count,8)))::int) END,
+      error_message=$2,locked_at=NULL,lease_expires_at=NULL,updated_at=NOW()
       WHERE id=$1 AND status='processing'`,[lead.id,error instanceof Error?error.message.slice(0,500):'Gate 4 processing failed']);
   }
 }
