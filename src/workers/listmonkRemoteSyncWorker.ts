@@ -10,7 +10,7 @@ const {Client}=pg;
 const DAILY_LIMIT=2000;
 const BATCH_SIZE=100;
 const POLL_MS=10000;
-const OWNER_LOCK=724190031;
+const OWNER_LOCK=724190033;
 const pool=createDatabasePool();
 const sleep=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
 type SourceConfig={
@@ -91,7 +91,7 @@ async function cursorValue():Promise<string|null>{
   const r=await pool.query("SELECT last_source_record_id FROM listmonk_sync_worker_state WHERE worker_name='remote'");
   return r.rows[0]?.last_source_record_id??null;
 }
-async function advanceCursor(id:string):Promise<void>{
+async function advanceCursor(id:string|null):Promise<void>{
   await pool.query("UPDATE listmonk_sync_worker_state SET last_source_record_id=$1,updated_at=NOW() WHERE worker_name='remote'",[id]);
 }
 async function markTerminal(id:string,key:string,status:'suppressed'|'skipped'):Promise<void>{
@@ -108,7 +108,6 @@ async function processRow(row:SourceRow):Promise<'synced'|'skipped'|'failed'>{
   if(old?.next_attempt_at&&new Date(old.next_attempt_at).getTime()>Date.now())return 'failed';
   const email=normalizedEmail(row.email);
   if(!email){await markTerminal(id,key,'skipped');return 'skipped';}
-  const attempt=Number(old?.attempts??0)+1;
   const claim=await pool.query(`INSERT INTO listmonk_remote_syncs(source_record_id,idempotency_key,status,attempts,lease_expires_at)
     VALUES($1,$2,'processing',1,NOW()+INTERVAL '2 minutes')
     ON CONFLICT(source_record_id) DO UPDATE SET status='processing',
@@ -179,7 +178,7 @@ async function main():Promise<void>{
         let cursor=await cursorValue();
         let rows=await readRemoteBatch(config,cursor,Math.min(BATCH_SIZE,remaining));
         if(!rows.length&&cursor!==null){
-          await advanceCursor('');
+          await advanceCursor(null);
           cursor=null;
           rows=await readRemoteBatch(config,null,Math.min(BATCH_SIZE,remaining));
         }
