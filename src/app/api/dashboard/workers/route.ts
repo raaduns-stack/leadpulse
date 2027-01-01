@@ -40,12 +40,13 @@ export async function GET(request: NextRequest) {
       const process = byName.get(name);
       const env = process?.pm2_env;
       const pmUptime = env?.pm_uptime;
+      const restartCount = env?.restart_time;
       return {
         name,
         label,
         status: env?.status ?? 'not_registered',
         pid: Number.isInteger(process?.pid) && Number(process?.pid) > 0 ? process?.pid : null,
-        restarts: Number.isFinite(env?.restart_time) ? env.restart_time : null,
+        restarts: typeof restartCount === 'number' && Number.isFinite(restartCount) ? restartCount : null,
         uptimeMs: env?.status === 'online' && Number.isFinite(pmUptime)
           ? Math.max(0, Date.now() - Number(pmUptime))
           : null,
