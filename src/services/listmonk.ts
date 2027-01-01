@@ -25,8 +25,14 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export async function getListmonkLists(): Promise<ListmonkList[]> {
-  const data = await request<{ results?: ListmonkList[] }>('/api/lists?per_page=100');
-  return (data?.results ?? []).filter(list => Number.isSafeInteger(list.id) && list.status !== 'archived');
+  const all: ListmonkList[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const data = await request<{ results?: ListmonkList[] }>(`/api/lists?per_page=100&page=${page}`);
+    const rows = data?.results ?? [];
+    all.push(...rows);
+    if (rows.length < 100) break;
+  }
+  return all.filter(list => Number.isSafeInteger(list.id) && list.status !== 'archived');
 }
 
 export async function assertListmonkList(listId: number): Promise<void> {
