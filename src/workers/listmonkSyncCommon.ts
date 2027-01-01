@@ -28,6 +28,10 @@ function countryName(value:unknown):string|null {
   if(/^[a-z]{2}$/.test(key)) { const region=new Intl.DisplayNames(['en'],{type:'region'}).of(key.toUpperCase()); if(region && region.toUpperCase()!==key.toUpperCase()) return region; }
   return titleCase(raw);
 }
+function domainName(value:unknown,fallback:string):string {
+  const raw=clean(value); if(!raw) return fallback;
+  try { const url=new URL(/^https?:\\/\\//i.test(raw)?raw:'https://'+raw); return url.hostname.toLowerCase().replace(/^www\\./,'') || fallback; } catch { return fallback; }
+}
 function countryFromLocation(value:unknown):string|null {
   const raw=clean(value); if(!raw) return null;
   const parts=raw.split(',').map(x=>x.trim()).filter(Boolean);
@@ -51,7 +55,7 @@ async function mark(id:number,status:string,patch:Record<string,unknown>={}):Pro
 async function processRow(row:{id:number;payload:Payload;email:string|null}):Promise<void> {
   const email=emailOf(row.payload.email);
   if(!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { await mark(row.id,'skipped',{last_error:'Missing or invalid email'}); return; }
-  const domain=email.split('@').pop()!;
+  const domain=domainName(row.payload.domain ?? row.payload.website,email.split('@').pop()!);
   if(await suppressed(email,domain)) { await mark(row.id,'suppressed',{email,last_error:'Suppression list match'}); return; }
   const country=countryName(row.payload.country) ?? countryFromLocation(row.payload.location);
   const targetListIds=await listTargets(country);
@@ -59,6 +63,7 @@ async function processRow(row:{id:number;payload:Payload;email:string|null}):Pro
     clean(row.payload.full_name) || clean(row.payload.company) || clean(row.payload.company_name) || email;
   const attribs:Record<string,string|number|null> = {
     source: row.payload.source === 'LeadPulse' ? 'LeadPulse' : 'Remote MariaDB',
+    domain,
     company: clean(row.payload.company) ?? clean(row.payload.company_name),
     website: clean(row.payload.website), title: clean(row.payload.title) ?? clean(row.payload.job_title),
     industry: clean(row.payload.industry), city: clean(row.payload.city) ?? clean(row.payload.location),
