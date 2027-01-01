@@ -1,6 +1,6 @@
 # Gate 5 — Filtering, Export, Suppression & Listmonk Push
 
-**Status:** IMPLEMENTED — production deployment pending CI/merge; live segment push awaits an active Listmonk destination list.
+**Status:** IN PROGRESS — original Gate 5 controls are implemented; CTO-approved dual-source subscriber workers are being added in the current implementation branch.
 
 ## Delivered
 - Authenticated Leads Explorer with parameterized status/keyword filters and bounded pagination.
@@ -26,3 +26,22 @@ The configured Listmonk API responds successfully, but currently contains zero a
 - No staging/development database and no new persistent database.
 - No source dataset writes.
 - No live subscriber push until an active destination list is available.
+
+## CTO-approved dual-source subscriber sync (2027-01-01)
+
+Two independent workers are being implemented; they do not share source cursors, quota counters, retry state, or execution loops.
+
+| Worker | Source | Daily successful sync quota | Batch |
+|---|---|---:|---:|
+| Remote subscriber sync | Configured external source connector (MariaDB or PostgreSQL) | 1,000 | 100 |
+| Local subscriber sync | `extracted_emails` with status `valid` or `enriched` | 2,500 | 100 |
+
+Both workers:
+- Use durable source-specific sync ledger rows and idempotent Listmonk email upserts.
+- Check email/domain suppression before subscriber changes.
+- Assign eligible subscribers to General and their normalized country list when country is available; create missing lists on demand.
+- Do not reactivate disabled/blocklisted subscribers or re-subscribe to an unsubscribed target list.
+- Retry transient failures with bounded exponential backoff and dead-letter handling.
+- Read daily quotas and batch size from `system_settings`; zero quota means unlimited.
+
+The remote worker reads the configured source table only; it does not mutate the source database. The local worker reads only eligible `extracted_emails` records. The quota counts successful source-record syncs, not API attempts.
