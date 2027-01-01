@@ -79,6 +79,7 @@ Expected local service ports from the specifications include dashboard `3000`, L
 
 - Separate staging/development databases are forbidden; CI may use only an ephemeral runner-scoped PostgreSQL service.
 - Approved PR merge into GitHub `main` triggers production deployment immediately.
+- **Production release retention (CTO-approved, 2027-01-01):** after the new release passes the production health check and PM2 state is saved, retain the active release, the previous known-good release, and the four most recently deployed other release directories (six total). If no previous release exists, retain the five most recent alternatives. Never prune the active release, a release used by a running process, or a release referenced by an external symlink. Preserve rollback capability; if a candidate cannot be proven unused, leave it in place and report the retention skip. Release pruning must not run before successful activation/health verification and must not touch application data, backups, databases, or container storage.
 - GitHub is the source of truth for code and releases. Build and verify one pipeline stage at a time with migrations, TypeScript compilation, tests, and live acceptance evidence.
 
 ## 8. Server and repository baseline (read-only audit 2026-12-28)
