@@ -214,7 +214,7 @@ export default function LeadsExplorer({ role }: { role: string }) {
     </>}
 
     {section === 'blacklists' && role === 'admin' && <section style={panel}>
-      <h2 style={heading}>Blacklist management</h2><p style={muted}>Rules apply to existing and future leads. Disabling or deleting a rule does not restore leads already marked junk.</p>
+      <h2 style={sectionTitle}>Blacklist management</h2><p style={subtle}>Rules apply to existing and future leads. Disabling or deleting a rule does not restore leads already marked junk.</p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '16px 0' }}>
         <button type="button" onClick={() => setBlacklistKind('prefix')} style={{ ...button, background: blacklistKind === 'prefix' ? '#1d4ed8' : '#334155' }}>Email prefixes ({prefixRules.length})</button>
         <button type="button" onClick={() => setBlacklistKind('domain')} style={{ ...button, background: blacklistKind === 'domain' ? '#1d4ed8' : '#334155' }}>Domains ({domainRules.length})</button>
@@ -228,11 +228,11 @@ export default function LeadsExplorer({ role }: { role: string }) {
         <thead><tr>{['Pattern','Reason','Matched leads','Status','Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
         <tbody>{(blacklistKind === 'prefix' ? prefixRules : domainRules).map(rule => <tr key={rule.id}><td style={td}>{rule.pattern}</td><td style={td}>{rule.reason}</td><td style={td}>{Number(rule.matched_count).toLocaleString()}</td><td style={td}>{rule.active ? 'Active' : 'Disabled'}</td><td style={td}><button type="button" onClick={() => void toggleBlacklist(blacklistKind, rule)} style={button}>{rule.active ? 'Disable' : 'Enable'}</button>{' '}<button type="button" onClick={() => void deleteBlacklist(blacklistKind, rule)} style={{ ...button, background: '#991b1b' }}>Delete</button></td></tr>)}{!(blacklistKind === 'prefix' ? prefixRules : domainRules).length && <tr><td style={td} colSpan={5}>No blacklist rules.</td></tr>}</tbody>
       </table></div>
-      <p style={muted}>Domain shortcut: <code>.gov</code> matches .gov and country suffix variants such as .gov.uk and .gov.ca. Prefix and domain patterns support * and ? wildcards.</p>
+      <p style={subtle}>Domain shortcut: <code>.gov</code> matches .gov and country suffix variants such as .gov.uk and .gov.ca. Prefix and domain patterns support * and ? wildcards.</p>
     </section>}
 
     {section === 'suppression' && (role === 'admin' || role === 'operator') && <section style={panel}>
-      <h2 style={heading}>Suppression management</h2><p style={muted}>Suppress an email address or an entire domain. Suppression is separate from junk classification and takes precedence over blacklist rules.</p>
+      <h2 style={sectionTitle}>Suppression management</h2><p style={subtle}>Suppress an email address or an entire domain. Suppression is separate from junk classification and takes precedence over blacklist rules.</p>
       <form onSubmit={suppress} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}>
         <input required aria-label="Suppression email or domain" placeholder="Email address or domain" value={target} onChange={e => setTarget(e.target.value)} style={{ ...field, flex: '1 1 260px' }} />
         <input aria-label="Suppression reason" placeholder="Reason" value={reason} onChange={e => setReason(e.target.value)} style={{ ...field, flex: '1 1 220px' }} />
@@ -241,14 +241,14 @@ export default function LeadsExplorer({ role }: { role: string }) {
     </section>}
 
     {section === 'sync' && (role === 'admin' || role === 'operator') && <section style={panel}>
-      <h2 style={heading}>Campaign synchronisation</h2><p style={muted}>Push selected valid and enriched leads to a Listmonk destination. Background local and remote workers continue independently.</p>
+      <h2 style={sectionTitle}>Campaign synchronisation</h2><p style={subtle}>Push selected valid and enriched leads to a Listmonk destination. Background local and remote workers continue independently.</p>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 16 }}>
         <select aria-label="Listmonk destination list" value={listId} onChange={e => setListId(e.target.value)} style={field}><option value="">Select Listmonk list</option>{lists.map(list => <option key={list.id} value={list.id}>{list.name} ({list.subscriber_count ?? 0})</option>)}</select>
         <button disabled={!listId || !selected.length || syncing} onClick={() => void sync()} style={{ ...button, opacity: !listId || !selected.length || syncing ? .5 : 1 }}>{syncing ? 'Syncing…' : `Push selected (${selected.length}) to Listmonk`}</button>
         <button type="button" onClick={() => void loadLists()} style={{ ...button, background: '#334155' }}>Refresh lists</button>
         {listError && <span role="status" style={{ color: '#fbbf24', fontSize: 12 }}>{listError}</span>}
       </div>
-      <p style={muted}>Select leads in the Leads area first. Only valid and enriched records can be selected for manual campaign push.</p>
+      <p style={subtle}>Select leads in the Leads area first. Only valid and enriched records can be selected for manual campaign push.</p>
     </section>}
   </main>;
 }
@@ -263,7 +263,3 @@ const label: React.CSSProperties = { color: '#cbd5e1', fontSize: 12, fontWeight:
 const panel: React.CSSProperties = { background: '#111c2e', border: '1px solid #334155', borderRadius: 10, padding: 16 };
 const th: React.CSSProperties = { textAlign: 'left', padding: 12, color: '#94a3b8', borderBottom: '1px solid #334155', whiteSpace: 'nowrap' };
 const td: React.CSSProperties = { padding: 12, borderBottom: '1px solid #1e293b', verticalAlign: 'top' };
-
-const panel: React.CSSProperties = { border: '1px solid #334155', borderRadius: 10, padding: 20, background: '#0f172a' };
-const heading: React.CSSProperties = { fontSize: 19, margin: '0 0 8px' };
-const muted: React.CSSProperties = { color: '#9ca3af', fontSize: 13, lineHeight: 1.6 };
