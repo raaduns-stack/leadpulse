@@ -95,10 +95,10 @@ async function cursorValue():Promise<string|null>{
 async function advanceCursor(id:string|null):Promise<void>{
   await pool.query("UPDATE listmonk_sync_worker_state SET last_source_record_id=$1,updated_at=NOW() WHERE worker_name='remote'",[id]);
 }
-async function markTerminal(id:string,key:string,status:'suppressed'|'skipped'):Promise<void>{
-  await pool.query(`INSERT INTO listmonk_remote_syncs(source_record_id,idempotency_key,status)
-    VALUES($1,$2,$3) ON CONFLICT(source_record_id) DO UPDATE SET status=EXCLUDED.status,
-    lease_expires_at=NULL,last_error=NULL,updated_at=NOW()`,[id,key,status]);
+async function markTerminal(id:string,key:string,status:'suppressed'|'skipped',reason:string|null=null):Promise<void>{
+  await pool.query(`INSERT INTO listmonk_remote_syncs(source_record_id,idempotency_key,status,last_error)
+    VALUES($1,$2,$3,$4) ON CONFLICT(source_record_id) DO UPDATE SET status=EXCLUDED.status,
+    lease_expires_at=NULL,last_error=EXCLUDED.last_error,updated_at=NOW()`,[id,key,status,reason]);
 }
 async function processRow(row:SourceRow):Promise<'synced'|'skipped'|'failed'>{
   const id=String(row.source_id);
