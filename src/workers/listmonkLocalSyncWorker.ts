@@ -104,16 +104,22 @@ async function main():Promise<void>{
   process.on('SIGINT',()=>{stopping=true;});
   process.on('SIGTERM',()=>{stopping=true;});
   while(!stopping){
-    const lock=await pool.query('SELECT pg_try_advisory_lock($1) AS locked',[OWNER_LOCK]);
-    if(!lock.rows[0]?.locked){if(once)break;await sleep(POLL_MS);continue;}
+    const lockClient=await pool.connect();
+    let locked=false;
     try{
+      const lock=await lockClient.query('SELECT pg_try_advisory_lock($1) AS locked',[OWNER_LOCK]);
+      locked=lock.rows[0]?.locked===true;
+      if(!locked){if(once)break;await sleep(POLL_MS);continue;}
       const used=await dailyUsed();
       const remaining=Math.max(0,DAILY_LIMIT-used);
       if(remaining>0){
         const batch=await nextBatch(Math.min(BATCH_SIZE,remaining));
         for(const lead of batch){if(stopping)break;await processLead(lead);}
       }
-    }finally{await pool.query('SELECT pg_advisory_unlock($1)',[OWNER_LOCK]).catch(()=>undefined);}
+    }finally{
+      if(locked)await lockClient.query('SELECT pg_advisory_unlock($1)',[OWNER_LOCK]).catch(()=>undefined);
+      lockClient.release();
+    }
     if(once)break;
     await sleep(POLL_MS);
   }
