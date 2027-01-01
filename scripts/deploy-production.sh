@@ -51,14 +51,18 @@ prune_production_releases() {
     return 1
   fi
   keep["$current_release"]=1
+  kept=0
+  if [[ -n "$PREVIOUS" && "$PREVIOUS" != "$current_release" && "$PREVIOUS" == "$ROOT/releases/"* && -d "$PREVIOUS" ]]; then
+    keep["$PREVIOUS"]=1
+    kept=1
+  fi
 
   mapfile -t recent < <(
     find "$ROOT/releases" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' |
       sort -nr | cut -d' ' -f2-
   )
-  kept=0
   for release in "${recent[@]}"; do
-    [[ "$release" == "$current_release" ]] && continue
+    [[ "$release" == "$current_release" || -n "${keep[$release]+x}" ]] && continue
     keep["$release"]=1
     kept=$((kept + 1))
     [[ "$kept" -ge 5 ]] && break
