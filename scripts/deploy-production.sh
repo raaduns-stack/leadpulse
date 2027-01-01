@@ -37,13 +37,13 @@ rollback() {
 }
 trap rollback EXIT
 
-# Retain the active release plus the five most recently deployed alternatives.
+# Retain the active release, previous known-good release, and four recent alternatives.
 # Run only after the new release has passed its production health check.
 prune_production_releases() {
   local current_release release link resolved process_path referenced in_use removed kept i
   local -a recent=() candidates=() symlink_sources=() symlink_targets=() process_paths=()
   local -A keep=()
-  local removed_total=0
+  local removed_total=0 skipped_total=0
 
   current_release="$(readlink -f "$CURRENT")"
   if [[ -z "$current_release" || "$current_release" != "$ROOT/releases/"* || ! -d "$current_release" ]]; then
@@ -125,7 +125,10 @@ prune_production_releases() {
     [[ "$removed" -gt 0 ]] || break
   done
 
-  echo "Release retention: kept active release plus five recent releases; removed $removed_total obsolete release directories"
+  for release in "${candidates[@]}"; do
+    [[ -d "$release" ]] && skipped_total=$((skipped_total + 1))
+  done
+  echo "Release retention: removed $removed_total obsolete release directories; preserved $skipped_total candidates because they may still be referenced or in use"
 }
 
 ln -sfn "$ROOT/.env" "$RELEASE/.env"
