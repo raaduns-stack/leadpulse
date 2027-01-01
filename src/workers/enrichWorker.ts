@@ -13,7 +13,9 @@ type Settings = {
   enrichment_searxng_engines: string[]; enrichment_retry_limit: number; enrichment_timeout_seconds: number;
   llm_enabled: boolean; llm_base_url: string | null; llm_model_id: string | null; llm_api_key_enc: string | null;
 };
-type Lead = { id: number; email: string; domain: string; source_url: string };
+type Lead = { id: number; email: string; domain: string; source_url: string; prior_status: 'pending'|'valid'|'catch_all'; smtp_status: string | null };
+type Verification = 'valid'|'catch_all';
+class EnrichmentCapacityError extends Error {}
 type Enrichment = {
   full_name?: string | null; job_title?: string | null; company_name?: string | null;
   industry?: string | null; employee_count?: number | null; location?: string | null; linkedin_url?: string | null;
@@ -38,13 +40,16 @@ async function claimBatch(limit: number, leaseSeconds: number): Promise<Lead[]> 
     await client.query('BEGIN');
     await reapExpired(client);
     const result = await client.query<Lead>(`WITH picked AS (
-      SELECT id FROM extracted_emails WHERE status='pending' AND (available_at IS NULL OR available_at <= NOW())
-      ORDER BY discovered_at, id FOR UPDATE SKIP LOCKED LIMIT $1
+      SELECT id,status AS prior_status FROM extracted_emails
+      WHERE (status='pending' OR (status IN ('valid','catch_all') AND enriched_at IS NULL))
+        AND (available_at IS NULL OR available_at <= NOW())
+      ORDER BY CASE WHEN status='pending' THEN 0 ELSE 1 END, discovered_at, id
+      FOR UPDATE SKIP LOCKED LIMIT $1
     )
     UPDATE extracted_emails e SET status='processing', locked_at=NOW(),
       lease_expires_at=NOW()+make_interval(secs => $2), updated_at=NOW()
     FROM picked WHERE e.id=picked.id
-    RETURNING e.id,e.email,e.domain,e.source_url`, [limit, leaseSeconds]);
+    RETURNING e.id,e.email,e.domain,e.source_url,picked.prior_status,e.smtp_status`, [limit, leaseSeconds]);
     await client.query('COMMIT');
     return result.rows;
   } catch (error) {
@@ -87,7 +92,7 @@ async function enrich(lead: Lead, config: Settings): Promise<Enrichment | null> 
     'SELECT full_name,job_title,company_name,industry,employee_count,location,linkedin_url FROM enrichment_company_cache WHERE domain=$1',[lead.domain]
   )).rows[0] ?? null;
   const requestBudget = cached ? 1 : (isFreeWebmail(lead.domain) ? 1 : 2);
-  if (!(await reserveRequests(requestBudget, config.enrichment_daily_request_cap))) return null;
+  if (!(await reserveRequests(requestBudget, config.enrichment_daily_request_cap))) throw new EnrichmentCapacityError('Daily enrichment request cap reached');
   const token = process.env.SMOLAGENTS_AUTH_TOKEN?.trim();
   if (!token) throw new Error('SMOLAGENTS_AUTH_TOKEN is not configured');
   const llmApiKey = config.llm_api_key_enc ? decryptSecret(config.llm_api_key_enc) : null;
@@ -115,7 +120,7 @@ async function enrich(lead: Lead, config: Settings): Promise<Enrichment | null> 
   throw lastError instanceof Error ? lastError : new Error('Enrichment sidecar failed');
 }
 
-async function enrichAndPersist(lead: Lead, config: Settings): Promise<void> {
+async function enrichAndPersist(lead: Lead, config: Settings, verification: Verification): Promise<void> {
   const free = isFreeWebmail(lead.domain);
   const lock = free ? null : await pool.connect();
   try {
@@ -131,11 +136,11 @@ async function enrichAndPersist(lead: Lead, config: Settings): Promise<void> {
       location=COALESCE(EXCLUDED.location,enrichment_company_cache.location),
       linkedin_url=COALESCE(EXCLUDED.linkedin_url,enrichment_company_cache.linkedin_url),enriched_at=NOW()`,
       [lead.domain,result.full_name??null,result.job_title??null,result.company_name??null,result.industry??null,result.employee_count??null,result.location??null,result.linkedin_url??null]);
-    if (result) await updateLead(lead,{status:'enriched',mx_valid:true,smtp_status:'valid',
+    if (result) await updateLead(lead,{status:'enriched',mx_valid:true,smtp_status:verification,
       full_name:result.full_name??null,job_title:result.job_title??null,company_name:result.company_name??null,
       industry:result.industry??null,employee_count:result.employee_count??null,location:result.location??null,
-      linkedin_url:result.linkedin_url??null,enriched_at:new Date()});
-    else await updateLead(lead,{status:'valid',mx_valid:true,smtp_status:'valid'});
+      linkedin_url:result.linkedin_url??null,enriched_at:new Date(),error_message:null,available_at:null});
+    else await updateLead(lead,{status:verification,mx_valid:true,smtp_status:verification});
   } finally {
     if (lock) {
       await lock.query('SELECT pg_advisory_unlock(hashtext($1))',[`leadpulse:enrich:${lead.domain}`]).catch(()=>undefined);
@@ -153,39 +158,65 @@ async function updateLead(lead: Lead, patch: Record<string, unknown>): Promise<v
     [lead.id,...values,status]);
 }
 
+async function deferEnrichment(lead: Lead, verification: Verification, error: unknown): Promise<void> {
+  await pool.query(`UPDATE extracted_emails SET
+    status=CASE WHEN retry_count+1 >= max_retries THEN 'dead_letter' ELSE $2 END,
+    retry_count=retry_count+1,
+    available_at=CASE WHEN retry_count+1 >= max_retries THEN NULL
+      ELSE NOW()+make_interval(secs => LEAST(3600,15*power(2,LEAST(retry_count,8)))::int) END,
+    error_message=$3,locked_at=NULL,lease_expires_at=NULL,updated_at=NOW()
+    WHERE id=$1 AND status='processing'`,
+    [lead.id,verification,error instanceof Error?error.message.slice(0,500):'Enrichment unavailable']);
+}
+
+async function deferUntilTomorrow(lead: Lead, verification: Verification): Promise<void> {
+  await pool.query(`UPDATE extracted_emails SET status=$2,
+    available_at=date_trunc('day',NOW())+interval '1 day',
+    error_message='Daily enrichment request cap reached',
+    locked_at=NULL,lease_expires_at=NULL,updated_at=NOW()
+    WHERE id=$1 AND status='processing'`,[lead.id,verification]);
+}
+
 async function processLead(lead: Lead, config: Settings): Promise<void> {
   try {
     if (await suppressed(lead.email,lead.domain)) {
       await updateLead(lead,{status:'suppressed',error_message:'Suppression list match'});
       return;
     }
-    const scrub=await scrubEmail(lead.email,config.filter_role_based_emails);
-    if (scrub.status==='junk'||scrub.status==='invalid') {
-      await updateLead(lead,{status:scrub.status,error_message:scrub.reason,mx_valid:false});
-      return;
+
+    let verification: Verification = lead.prior_status === 'catch_all' ? 'catch_all' : 'valid';
+    if (lead.prior_status === 'pending') {
+      const scrub=await scrubEmail(lead.email,config.filter_role_based_emails);
+      if (scrub.status==='junk'||scrub.status==='invalid') {
+        await updateLead(lead,{status:scrub.status,error_message:scrub.reason,mx_valid:false});
+        return;
+      }
+      // Persist the canonical address/domain before any downstream verification or enrichment.
+      lead.email=scrub.email;
+      lead.domain=scrub.domain;
+      await pool.query(`UPDATE extracted_emails SET email=$2,domain=$3,updated_at=NOW()
+        WHERE id=$1 AND status='processing'`,[lead.id,lead.email,lead.domain]);
+      if (config.reacher_enabled && config.reacher_endpoint_url) {
+        try {
+          const result=await reacherVerify(config.reacher_endpoint_url,scrub.email,config.enrichment_timeout_seconds);
+          if (result==='invalid') {
+            await updateLead(lead,{status:'invalid',error_message:'Reacher rejected mailbox',mx_valid:true,smtp_status:result});
+            return;
+          }
+          if (result==='catch_all') verification='catch_all';
+        } catch { /* SMTP verification is explicitly best-effort on VPS networks. */ }
+      }
     }
-    // Persist the canonical address/domain before any downstream verification or enrichment.
-    lead.email=scrub.email;
-    lead.domain=scrub.domain;
-    await pool.query(`UPDATE extracted_emails SET email=$2,domain=$3,updated_at=NOW()
-      WHERE id=$1 AND status='processing'`,[lead.id,lead.email,lead.domain]);
-    let verification:'valid'|'catch_all'|'invalid'='valid';
-    if (config.reacher_enabled && config.reacher_endpoint_url) {
-      try {
-        const result=await reacherVerify(config.reacher_endpoint_url,scrub.email,config.enrichment_timeout_seconds);
-        if (result==='invalid') { await updateLead(lead,{status:'invalid',error_message:'Reacher rejected mailbox',mx_valid:true,smtp_status:result}); return; }
-        if (result==='catch_all') verification='catch_all';
-      } catch { /* SMTP verification is explicitly best-effort on VPS networks. */ }
-    }
-    if (verification==='catch_all') {
-      await updateLead(lead,{status:'catch_all',mx_valid:true,smtp_status:'catch_all'});
+
+    if (config.enrichment_provider === 'disabled') {
+      await updateLead(lead,{status:verification,mx_valid:true,smtp_status:verification});
       return;
     }
     try {
-      await enrichAndPersist(lead,config);
+      await enrichAndPersist(lead,config,verification);
     } catch (error) {
-      await updateLead(lead,{status:'valid',mx_valid:true,smtp_status:'valid',
-        error_message:error instanceof Error ? error.message.slice(0,500) : 'Enrichment unavailable'});
+      if (error instanceof EnrichmentCapacityError) await deferUntilTomorrow(lead,verification);
+      else await deferEnrichment(lead,verification,error);
     }
   } catch (error) {
     await pool.query(`UPDATE extracted_emails SET
