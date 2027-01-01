@@ -1,7 +1,7 @@
 import pg from 'pg';
 import mysql from 'mysql2/promise';
 import { decryptSecret } from '../security.ts';
-import { getListmonkLists, upsertListmonkSubscriber } from '../services/listmonk.ts';
+import { ensureListmonkList, upsertListmonkSubscriber } from '../services/listmonk.ts';
 
 const { Pool, Client } = pg;
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3 });
@@ -33,13 +33,11 @@ function countryFromLocation(value:unknown):string|null {
   const parts=raw.split(',').map(x=>x.trim()).filter(Boolean);
   return parts.length>1 ? countryName(parts[parts.length-1]) : null;
 }
-function listTargets(lists:Array<{id:number;name:string}>,country:string|null):number[] {
-  const general=lists.find(x=>x.name.trim().toLowerCase()==='general');
-  if(!general) throw new Error('Required Listmonk list "General" is missing');
-  if(!country) return [general.id];
-  const target=lists.find(x=>x.name.trim().toLowerCase()===country.toLowerCase());
-  if(!target) throw new Error('Required country Listmonk list is missing: '+country);
-  return target.id===general.id?[general.id]:[general.id,target.id];
+async function listTargets(country:string|null):Promise<number[]> {
+  const general=await ensureListmonkList('General');
+  if(!country) return [general];
+  const target=await ensureListmonkList(country);
+  return target===general?[general]:[general,target];
 }
 async function suppressed(email:string,domain:string):Promise<boolean> {
   const r=await pool.query(`SELECT 1 FROM suppression_list WHERE (email IS NOT NULL AND lower(email)=lower($1)) OR (domain IS NOT NULL AND lower(domain)=lower($2)) LIMIT 1`,[email,domain]);
@@ -50,13 +48,13 @@ async function mark(id:number,status:string,patch:Record<string,unknown>={}):Pro
   const keys=Object.keys(fields); const values=Object.values(fields);
   await pool.query(`UPDATE listmonk_source_syncs SET ${keys.map((k,i)=>`${k}=$${i+2}`).join(',')} WHERE id=$1`,[id,...values]);
 }
-async function processRow(row:{id:number;payload:Payload;email:string|null},lists:Array<{id:number;name:string}>):Promise<void> {
+async function processRow(row:{id:number;payload:Payload;email:string|null}):Promise<void> {
   const email=emailOf(row.payload.email);
   if(!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { await mark(row.id,'skipped',{last_error:'Missing or invalid email'}); return; }
   const domain=email.split('@').pop()!;
   if(await suppressed(email,domain)) { await mark(row.id,'suppressed',{email,last_error:'Suppression list match'}); return; }
   const country=countryName(row.payload.country) ?? countryFromLocation(row.payload.location);
-  const targetListIds=listTargets(lists,country);
+  const targetListIds=await listTargets(country);
   const name=[clean(row.payload.firstname),clean(row.payload.lastname)].filter(Boolean).join(' ') ||
     clean(row.payload.full_name) || clean(row.payload.company) || clean(row.payload.company_name) || email;
   const attribs:Record<string,string|number|null> = {
@@ -70,7 +68,7 @@ async function processRow(row:{id:number;payload:Payload;email:string|null},list
   const subscriberId=await upsertListmonkSubscriber({email,name,listIds:targetListIds,attribs});
   await mark(row.id,'synced',{email,listmonk_subscriber_id:subscriberId,synced_at:new Date(),lease_expires_at:null,next_attempt_at:null,last_error:null});
 }
-async function retryRows(source:Source,limit:number,lists:Array<{id:number;name:string}>):Promise<number> {
+async function retryRows(source:Source,limit:number):Promise<number> {
   const result=await pool.query(`SELECT id,payload,email FROM listmonk_source_syncs
     WHERE source=$1 AND status IN ('pending','failed') AND COALESCE(next_attempt_at,'-infinity'::timestamptz)<=NOW()
     ORDER BY id LIMIT $2 FOR UPDATE SKIP LOCKED`,[source,limit]);
@@ -78,7 +76,7 @@ async function retryRows(source:Source,limit:number,lists:Array<{id:number;name:
   for(const row of result.rows) {
     await pool.query(`UPDATE listmonk_source_syncs SET status='processing',attempts=attempts+1,
       lease_expires_at=NOW()+INTERVAL '2 minutes',updated_at=NOW() WHERE id=$1`,[row.id]);
-    try { await processRow(row,lists); completed++; }
+    try { await processRow(row); completed++; }
     catch(error) {
       const attempts=Number((await pool.query('SELECT attempts,max_attempts FROM listmonk_source_syncs WHERE id=$1',[row.id])).rows[0].attempts);
       const max=Number((await pool.query('SELECT max_attempts FROM listmonk_source_syncs WHERE id=$1',[row.id])).rows[0].max_attempts);
@@ -170,8 +168,7 @@ export async function runListmonkSyncWorker(source:Source):Promise<void> {
       const queued=Number(queuedResult.rows[0].count);
       const capacity=Math.max(0,batch-queued);
       if(capacity>0) { if(source==='remote_mariadb') await enqueueRemote(Math.min(capacity,remaining)); else await enqueueLocal(Math.min(capacity,remaining)); }
-      const lists=await getListmonkLists();
-      const worked=await retryRows(source,Math.min(batch,remaining),lists);
+      const worked=await retryRows(source,Math.min(batch,remaining));
       remaining=await dailyRemaining(source,limit);
       if(once) break;
       if(worked===0 && remaining>0) await sleep(10000);
