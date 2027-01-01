@@ -129,3 +129,14 @@ Expected local service ports from the specifications include dashboard `3000`, L
 3. **Agent Instructions** — [`AGENT_INSTRUCTIONS.md`](AGENT_INSTRUCTIONS.md) (mandatory operating rules and escalation gates).
 
 **Maintenance rule:** Use status values `NOT STARTED`, `IN PROGRESS`, `IMPLEMENTED`, `VERIFIED`, `BLOCKED`, and `SUPERSEDED` with PR/commit, code, migration, and test evidence.
+
+### 9.6 Gate 5 dual-source Listmonk subscriber sync — CTO decision, 2027-01-01
+- Run two independent Listmonk subscriber workers: (1) external configured MariaDB/PostgreSQL source connector → Listmonk and (2) local LeadPulse `extracted_emails` → Listmonk. They must not share execution state, quotas, source cursors, retry counters, or failure handling.
+- Remote source daily successful subscriber-sync quota: **1,000 records/day**.
+- Local LeadPulse daily successful subscriber-sync quota: **2,500 records/day**.
+- Worker batch size: **100 records**.
+- Both workers use the existing configured source field mapping (remote) or local `extracted_emails` fields (local), normalized email identity, independent durable source ledgers, idempotent Listmonk upserts, bounded retries/dead-letter handling, and the existing suppression list before subscriber changes.
+- Every eligible subscriber is assigned to **General** and, when a country is known, the matching normalized country list. If a required country list is missing, the record is retried rather than silently assigned to General only. Records without a determinable country are assigned to General.
+- Disabled, blocklisted, or target-list-unsubscribed subscribers must not be reactivated or resubscribed.
+- Daily quotas count successful source-record syncs, not API attempts. A value of zero in the corresponding system setting means unlimited.
+- Migration and workers are version-controlled. No remote source writes and no separate application database are permitted.
