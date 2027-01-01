@@ -25,7 +25,11 @@ export async function reserveSender(pool: Pool, recipient: string, idempotencyKe
   try {
     await client.query('BEGIN');
     const existing = await client.query(`SELECT r.id,r.status,r.expires_at FROM sender_send_reservations r WHERE r.idempotency_key=$1 FOR UPDATE`, [idempotencyKey]);
-    if (existing.rowCount && existing.rows[0].status === 'sent') { await client.query('COMMIT'); return null; }
+    if (existing.rowCount && ['sent','dispatching','uncertain'].includes(existing.rows[0].status)) {
+      await client.query('COMMIT');
+      if (existing.rows[0].status === 'sent') return null;
+      throw new Error('Dispatch outcome is in-flight or uncertain; automatic resend is blocked');
+    }
     if (existing.rowCount && existing.rows[0].status === 'reserved' && new Date(existing.rows[0].expires_at).getTime() > Date.now()) throw new Error('Dispatch idempotency key is already reserved');
     const retryReservationId: string | null = existing.rowCount ? String(existing.rows[0].id) : null;
     const blocked = await client.query(`SELECT 1 FROM suppression_list WHERE lower(email)=$1 OR lower(domain)=split_part($1,'@',2) LIMIT 1`, [email]);
@@ -33,7 +37,7 @@ export async function reserveSender(pool: Pool, recipient: string, idempotencyKe
     const candidates = await client.query(`
       SELECT s.*, EXTRACT(EPOCH FROM (NOW()-s.last_reserved_at)) AS elapsed_seconds,
         (SELECT COUNT(*) FROM sender_send_logs l WHERE l.sender_id=s.id AND l.sent_at >= NOW()-INTERVAL '24 hours') AS sent_24h,
-        (SELECT COUNT(*) FROM sender_send_reservations r WHERE r.sender_id=s.id AND r.status='reserved' AND r.expires_at>NOW() AND r.reserved_at>=NOW()-INTERVAL '24 hours') AS reserved_24h
+        (SELECT COUNT(*) FROM sender_send_reservations r WHERE r.sender_id=s.id AND r.status IN ('reserved','dispatching','uncertain') AND r.reserved_at>=NOW()-INTERVAL '24 hours') AS reserved_24h
       FROM campaign_senders s WHERE s.is_active=TRUE AND s.health_status='healthy' AND ($1::bigint IS NULL OR s.id=$1)
       ORDER BY s.last_sent_at ASC NULLS FIRST,s.id ASC FOR UPDATE OF s SKIP LOCKED`, [preferredSenderId]);
     for (const s of candidates.rows) {
@@ -73,7 +77,9 @@ export async function completeReservation(pool: Pool, reservation: SenderReserva
   finally { client.release(); }
 }
 export async function failReservation(pool: Pool, reservationId: string, errorCode: string): Promise<void> {
-  await pool.query(`UPDATE sender_send_reservations SET status='failed',completed_at=NOW() WHERE id=$1 AND status='reserved'`,[reservationId]);
+  await pool.query(`UPDATE sender_send_reservations SET
+    status=CASE WHEN status='dispatching' THEN 'uncertain' ELSE 'failed' END,
+    last_error_code=$2,completed_at=NOW() WHERE id=$1 AND status IN ('reserved','dispatching')`,[reservationId,errorCode.slice(0,100)]);
   await pool.query(`UPDATE campaign_senders SET last_error=$2,updated_at=NOW() WHERE id=(SELECT sender_id FROM sender_send_reservations WHERE id=$1)`,[reservationId,errorCode.slice(0,200)]);
 }
 
@@ -89,10 +95,11 @@ export async function dispatchMessage(pool: Pool, reservation: SenderReservation
     if (!state.rowCount || state.rows[0].status !== 'reserved' || new Date(state.rows[0].expires_at).getTime() <= Date.now()) throw new Error('Sender reservation expired or already used');
     const blocked = await client.query(`SELECT 1 FROM suppression_list WHERE lower(email)=$1 OR lower(domain)=split_part($1,'@',2) LIMIT 1`, [message.to.toLowerCase()]);
     if (blocked.rowCount) {
-      await client.query(`UPDATE sender_send_reservations SET status='failed',completed_at=NOW() WHERE id=$1`, [reservation.id]);
+      await client.query(`UPDATE sender_send_reservations SET status='failed',completed_at=NOW(),last_error_code='suppressed' WHERE id=$1 AND status='reserved'`, [reservation.id]);
       await client.query('COMMIT');
       throw new Error('Recipient suppressed immediately before dispatch');
     }
+    await client.query(`UPDATE sender_send_reservations SET status='dispatching',dispatch_started_at=NOW() WHERE id=$1 AND status='reserved'`, [reservation.id]);
     await client.query('COMMIT');
     let providerMessageId: string | null = null;
     if (reservation.providerType === 'google_apps_script') {
@@ -136,7 +143,7 @@ export async function dispatchMessage(pool: Pool, reservation: SenderReservation
       providerMessageId = info.messageId ?? null;
     }
     await client.query('BEGIN');
-    const completed = await client.query(`UPDATE sender_send_reservations SET status='sent',completed_at=NOW() WHERE id=$1 AND status='reserved' RETURNING sender_id,recipient_email,idempotency_key,campaign_id`, [reservation.id]);
+    const completed = await client.query(`UPDATE sender_send_reservations SET status='sent',completed_at=NOW(),last_error_code=NULL WHERE id=$1 AND status='dispatching' RETURNING sender_id,recipient_email,idempotency_key,campaign_id`, [reservation.id]);
     if (!completed.rowCount) throw new Error('Reservation changed during provider dispatch; reconcile provider delivery before retrying');
     const row = completed.rows[0];
     await client.query(`INSERT INTO sender_send_logs(sender_id,recipient_email,idempotency_key,provider_message_id,campaign_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT(idempotency_key) DO NOTHING`, [row.sender_id,row.recipient_email,row.idempotency_key,providerMessageId,row.campaign_id]);
@@ -145,6 +152,9 @@ export async function dispatchMessage(pool: Pool, reservation: SenderReservation
     return providerMessageId;
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
+    await pool.query(`UPDATE sender_send_reservations SET status='uncertain',completed_at=NOW(),
+      last_error_code=$2 WHERE id=$1 AND status='dispatching'`,
+      [reservation.id,error instanceof Error ? error.name.slice(0,100) : 'dispatch_error']).catch(() => undefined);
     throw error;
   } finally {
     transport?.close();
