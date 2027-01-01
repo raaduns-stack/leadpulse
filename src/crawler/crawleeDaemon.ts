@@ -84,7 +84,7 @@ export function createCrawleeDaemon(options: DaemonOptions) {
     return new CheerioCrawler({
       storageBackend: new MemoryStorageBackend(),
       httpClient,
-      maxConcurrency: 10,
+      maxConcurrency: 4,
       minConcurrency: 1,
       maxRequestsPerMinute: options.maxRequestsPerMinute ?? 120,
       maxRequestRetries: 2,
