@@ -1,4 +1,4 @@
-import { getListmonkLists, upsertListmonkSubscriber } from '../services/listmonk.ts';
+import { ensureListmonkList, upsertListmonkSubscriber } from '../services/listmonk.ts';
 
 const aliases: Record<string,string> = {
   usa:'United States', us:'United States', 'united states of america':'United States',
@@ -26,14 +26,11 @@ export function normalizeCountryName(value: unknown): string | null {
 }
 
 export async function targetListIds(countryValue: unknown): Promise<number[]> {
-  const lists=await getListmonkLists();
-  const general=lists.find(list=>list.name.trim().toLowerCase()==='general');
-  if (!general) throw new Error('Required Listmonk list "General" is missing');
+  const generalId=await ensureListmonkList('General');
   const country=normalizeCountryName(countryValue);
-  if (!country) return [general.id];
-  const target=lists.find(list=>list.name.trim().toLowerCase()===country.toLowerCase());
-  if (!target) throw new Error('Required country Listmonk list is missing: '+country);
-  return target.id===general.id?[general.id]:[general.id,target.id];
+  if (!country) return [generalId];
+  const countryId=await ensureListmonkList(country);
+  return countryId===generalId?[generalId]:[generalId,countryId];
 }
 
 export async function upsertSubscriberToLists(input:{
