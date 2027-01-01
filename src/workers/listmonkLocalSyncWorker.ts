@@ -8,7 +8,7 @@ const POLL_MS=10000;
 const OWNER_LOCK=724190032;
 const pool=createDatabasePool();
 const sleep=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
-type Lead={id:number;email:string;domain:string;full_name:string|null;job_title:string|null;company_name:string|null;industry:string|null;employee_count:string|null;location:string|null};
+type Lead={id:number;email:string;domain:string;full_name:string|null;job_title:string|null;company_name:string|null;industry:string|null;employee_count:string|null;location:string|null;country:string|null};
 
 async function dailyUsed():Promise<number>{
   const r=await pool.query("SELECT records_synced FROM listmonk_sync_daily_usage WHERE source='local' AND usage_date=CURRENT_DATE");
@@ -16,8 +16,11 @@ async function dailyUsed():Promise<number>{
 }
 
 async function nextBatch(limit:number):Promise<Lead[]>{
-  const r=await pool.query<Lead>(`SELECT e.id,e.email,e.domain,e.full_name,e.job_title,e.company_name,e.industry,e.employee_count,e.location
+  const r=await pool.query<Lead>(`SELECT e.id,e.email,e.domain,e.full_name,e.job_title,e.company_name,e.industry,e.employee_count,e.location,
+      COALESCE(c.country,k.country_code) AS country
     FROM extracted_emails e
+    LEFT JOIN clients c ON c.source_client_id=e.source_client_id
+    LEFT JOIN keyword_campaigns k ON k.id=e.campaign_id
     LEFT JOIN listmonk_local_syncs s ON s.lead_id=e.id
     WHERE e.status IN ('valid','enriched')
       AND (s.id IS NULL OR
@@ -30,7 +33,13 @@ async function nextBatch(limit:number):Promise<Lead[]>{
 
 async function processLead(lead:Lead):Promise<'synced'|'skipped'|'failed'>{
   const email=normalizedEmail(lead.email);
-  if(!email)return 'skipped';
+  if(!email){
+    const key=createHash('sha256').update('leadpulse:listmonk:local:'+lead.id).digest('hex');
+    await pool.query(\`INSERT INTO listmonk_local_syncs(lead_id,idempotency_key,status,last_error)
+      VALUES($1,$2,'skipped','Invalid email address') ON CONFLICT(lead_id) DO UPDATE SET status='skipped',
+      lease_expires_at=NULL,last_error='Invalid email address',updated_at=NOW()\`,[lead.id,key]);
+    return 'skipped';
+  }
   const key=createHash('sha256').update('leadpulse:listmonk:local:'+lead.id).digest('hex');
   const claim=await pool.query(`INSERT INTO listmonk_local_syncs(lead_id,idempotency_key,status)
     VALUES($1,$2,'pending') ON CONFLICT(lead_id) DO NOTHING`,[lead.id,key]);
@@ -53,7 +62,7 @@ async function processLead(lead:Lead):Promise<'synced'|'skipped'|'failed'>{
       return 'skipped';
     }
     const subscriberId=await upsertSubscriberToLists({
-      email,name:lead.full_name?.trim()||lead.company_name?.trim()||email,country:lead.location,
+      email,name:lead.full_name?.trim()||lead.company_name?.trim()||email,country:lead.country,
       attribs:{domain,company:lead.company_name,job_title:lead.job_title,industry:lead.industry,
         employee_count:lead.employee_count,location:lead.location,source:'LeadPulse'},
     });
