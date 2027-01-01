@@ -1,4 +1,6 @@
 -- Gate 5: independent Listmonk subscriber sync ledgers and daily quotas.
+-- Keep the internal client country field available on clean installs and legacy schemas.
+ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS country TEXT;
 CREATE TABLE IF NOT EXISTS listmonk_local_syncs (
   id BIGSERIAL PRIMARY KEY,
   lead_id BIGINT NOT NULL UNIQUE REFERENCES extracted_emails(id) ON DELETE CASCADE,
