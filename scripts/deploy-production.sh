@@ -93,6 +93,7 @@ prune_production_releases() {
       referenced=0
       for i in "${!symlink_sources[@]}"; do
         link="${symlink_sources[$i]}"
+        [[ -L "$link" ]] || continue
         resolved="${symlink_targets[$i]}"
         case "$resolved" in
           "$release"|"$release"/*)
