@@ -23,6 +23,35 @@ export function normalizeBlacklistPattern(value: string, kind: BlacklistKind): s
   return pattern;
 }
 
+export function matchesBlacklistPattern(value: string, rawPattern: string, kind: BlacklistKind): boolean {
+  const candidate = value.trim().toLowerCase().replace(/^\\.+|\\.+$/g, '');
+  const pattern = normalizeBlacklistPattern(rawPattern, kind);
+  if (!candidate) return false;
+  if (pattern === '*') return true;
+  if (kind === 'domain' && pattern === '*.gov') {
+    return /^[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.gov(?:\\.[a-z0-9-]+)*$/i.test(candidate);
+  }
+  const escaped = pattern.replace(/[.+^$(){}|[\\]\\\\]/g, '\\\\export async function findBlacklistMatch');
+  const regex = new RegExp('^' + escaped.replace(/\\*/g, '.*').replace(/\\?/g, '.') + '(pool: Pool, email: string, domain?: string): Promise<BlacklistMatch | null> {
+  const normalizedEmail = email.trim().toLowerCase();
+  const local = normalizedEmail.split('@')[0] ?? '';
+  const normalizedDomain = (domain ?? normalizedEmail.split('@')[1] ?? '').trim().toLowerCase();
+  const prefix = await pool.query(
+    `SELECT id,pattern,reason FROM lead_email_prefix_blacklist
+      WHERE active AND public.leadpulse_blacklist_match($1,pattern,'prefix')
+      ORDER BY id LIMIT 1`, [local]);
+  if (prefix.rows[0]) return { kind: 'prefix', id: Number(prefix.rows[0].id), pattern: prefix.rows[0].pattern, reason: prefix.rows[0].reason };
+  const blockedDomain = await pool.query(
+    `SELECT id,pattern,reason FROM lead_domain_blacklist
+      WHERE active AND public.leadpulse_blacklist_match($1,pattern,'domain')
+      ORDER BY id LIMIT 1`, [normalizedDomain]);
+  if (blockedDomain.rows[0]) return { kind: 'domain', id: Number(blockedDomain.rows[0].id), pattern: blockedDomain.rows[0].pattern, reason: blockedDomain.rows[0].reason };
+  return null;
+}
+, 'i');
+  return regex.test(candidate);
+}
+
 export async function findBlacklistMatch(pool: Pool, email: string, domain?: string): Promise<BlacklistMatch | null> {
   const normalizedEmail = email.trim().toLowerCase();
   const local = normalizedEmail.split('@')[0] ?? '';
