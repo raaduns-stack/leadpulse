@@ -57,7 +57,7 @@ function doPost(e) {
             <label className="check-field"><input type="checkbox" checked={form.smtpSecure} onChange={e=>setForm({...form,smtpSecure:e.target.checked})}/> <span><strong>TLS on connect</strong><small>Enable for SMTP port 465. Leave off for 587 (STARTTLS).</small></span></label>
           </>:<>
             {field('Apps Script Web App URL',input(form.appsScriptUrl,v=>setForm({...form,appsScriptUrl:v}),{required:!fullEditingSender || (form.providerType==='google_apps_script'&&!fullEditingSender.apps_script_configured),type:'url',placeholder:fullEditingSender&&fullEditingSender.apps_script_configured?'Saved URL retained unless replaced':'https://script.google.com/...'}))}
-            {field('Shared secret',input(form.appsScriptSecret,v=>setForm({...form,appsScriptSecret:v}),{required:!fullEditingSender&&!fullEditingSender.apps_script_configured,type:'password',autoComplete:'new-password',placeholder:fullEditingSender?'Leave blank to keep saved secret':''}))}
+            {field('Shared secret',input(form.appsScriptSecret,v=>setForm({...form,appsScriptSecret:v}),{required:!fullEditingSender || (form.providerType==='google_apps_script'&&!fullEditingSender.apps_script_configured),type:'password',autoComplete:'new-password',placeholder:fullEditingSender?'Leave blank to keep saved secret':''}))}
             <div className="wide"><button type="button" className="text-button" onClick={()=>setShowCode(!showCode)}>{showCode?'Hide':'Show'} Apps Script Code.gs template</button>{showCode&&<pre className="code-block">{code}</pre>}</div>
           </>}
         </div>
