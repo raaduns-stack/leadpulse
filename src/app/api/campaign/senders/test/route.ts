@@ -14,10 +14,13 @@ export async function POST(request: NextRequest) {
     const user = await authenticateRequest(pool, request.headers.get('cookie'));
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     if (user.role !== 'admin') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-    const body = await request.json() as { senderId?: number; recipient?: string };
-    const senderId = typeof body.senderId === 'string' && /^\d+$/.test(body.senderId) ? Number(body.senderId) : body.senderId;
-    if (typeof senderId !== 'number' || !Number.isSafeInteger(senderId) || senderId < 1 || typeof body.recipient !== 'string' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.recipient.trim()) === false) return NextResponse.json({ error: 'Valid sender and test recipient are required' }, { status: 400 });
-    reservation = await reserveSender(pool, body.recipient.trim(), `test-${randomUUID()}`, null, senderId);
+    const body = await request.json() as { senderId?: unknown; recipient?: unknown };
+    const rawSenderId = typeof body.senderId === 'number' ? String(body.senderId) : typeof body.senderId === 'string' ? body.senderId.trim() : '';
+    const senderId = /^[0-9]+$/.test(rawSenderId) ? Number(rawSenderId) : NaN;
+    if (!Number.isSafeInteger(senderId) || senderId < 1) return NextResponse.json({ error: 'Sender ID is invalid. Refresh the sender list and try again.' }, { status: 400 });
+    const recipient = typeof body.recipient === 'string' ? body.recipient.trim() : '';
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recipient)) return NextResponse.json({ error: 'Enter a valid test recipient email address.' }, { status: 400 });
+    reservation = await reserveSender(pool, recipient, `test-${randomUUID()}`, null, senderId);
     if (!reservation) return NextResponse.json({ error: 'Sender is suppressed, inactive, over quota or cooling down' }, { status: 409 });
     const messageId = await dispatchMessage(pool, reservation, { to: body.recipient, subject: 'LeadPulse sender connection test', text: 'This is a test message from your LeadPulse sender configuration.' });
     return NextResponse.json({ success: true, messageId });
