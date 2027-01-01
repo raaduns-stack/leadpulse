@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { createDatabasePool } from '../../db';
 import { authenticateRequest } from '../../auth';
 import DashboardMetrics from './dashboard-metrics';
+import DashboardWorkers from './dashboard-workers';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,6 +38,7 @@ export default async function MainPage() {
           <a href="/discovery" style={{ color: '#93c5fd' }}>Discovery &amp; Serper →</a>
           <a href="/settings" style={{ color: '#93c5fd' }}>Admin settings →</a>
           <a href="/senders" style={{ color: '#93c5fd' }}>Campaign sender management →</a>
+          <a href="https://campaign.leadspulse.uk/" style={{ color: '#93c5fd' }}>Campaign centre (SSO) →</a>
         </nav>
       )}
       <nav aria-label="Lead workspace" style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginBottom: 24 }}>
@@ -45,6 +47,7 @@ export default async function MainPage() {
       </nav>
 
       <DashboardMetrics />
+      {user.role === 'admin' && <DashboardWorkers />}
 
       <section style={{ marginTop: 22, background: '#111c2e', border: '1px solid #263449', borderRadius: 12, padding: 20 }}>
         <h2 style={{ color: '#e2e8f0', fontSize: 14, margin: '0 0 8px', letterSpacing: 1, textTransform: 'uppercase' }}>System integrity</h2>
