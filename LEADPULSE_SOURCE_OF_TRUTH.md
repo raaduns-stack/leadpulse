@@ -63,7 +63,7 @@ Expected local service ports from the specifications include dashboard `3000`, L
   - Dynamic admin-controlled parameters in `system_settings` (no hardcoded ceilings): `enrichment_concurrency`, `enrichment_min_delay_seconds`, `enrichment_max_jitter_seconds`, `enrichment_daily_request_cap` (`0` = unlimited admin override), `enrichment_searxng_engines`, `enrichment_retry_limit`, and `enrichment_timeout_seconds`.
   - Configurable LLM synthesis (local Ollama default, e.g., `qwen2.5:7b`, with optional low-cost providers such as `gemini_flash_lite` or `gpt_4o_mini`).
   - Automated `settings.yml` sync & soft reload via `execFile` (no shell interpolation), with `NO_PROXY=127.0.0.1,localhost,searxng,postgres` (plus `reacher` where applicable) so `httpx.AsyncClient(..., trust_env=True)` keeps local traffic unproxied.
-- **Campaign sync & multi-sender relay:** Idempotent sync to Listmonk (`POST /api/subscribers`) and optional central lead ledger. MVP sender transports are `custom_smtp` (Google App Passwords) and `google_apps_script` (Web App relay); `microsoft_oauth` and `gmail_oauth` are deferred post-MVP. Rolling 24-hour per-sender quotas (`sender_send_logs`), jitter pacing, and SMTP `451` defer when exhausted.
+- **Campaign sync & multi-sender relay:** Two independent Listmonk subscriber workers are mandatory: (1) configured external read-only MariaDB/PostgreSQL source connector → Listmonk, capped at 2,000 successful source records per calendar day; (2) local `extracted_emails` records with status `valid` or `enriched` → Listmonk, capped at 2,500 successful lead records per calendar day. Both use batches of 100, separate source-specific sync ledgers, daily usage counters, idempotency, leases, bounded retries/dead-letter handling, and independent worker processes. Both check email/domain suppression before subscriber upsert and assign eligible subscribers to `General` plus their normalized country list; missing private lists are created through the Listmonk API. Remote source records are read-only and use the configured `source_field_mapping`. Existing disabled, blocklisted, or unsubscribed subscribers must never be reactivated. MVP sender transports are `custom_smtp` (Google App Passwords) and `google_apps_script` (Web App relay); `microsoft_oauth` and `gmail_oauth` are deferred post-MVP. Rolling 24-hour per-sender quotas (`sender_send_logs`), jitter pacing, and SMTP `451` defer when exhausted.
 - **Suppression & POPIA:** Enforce suppression before seed creation and transactionally inside the same transaction as quota reservation immediately before dispatch. Propagate opt-outs, hard bounces, complaints, and erasure requests to `suppression_list`, Listmonk, and lead status with audit timestamps/reasons.
 - **Recovery:** Durable leases, stale lock reaper, bounded retries, exponential backoff, dead-letter handling, and crash-safe duplicate prevention.
 
@@ -94,6 +94,23 @@ Expected local service ports from the specifications include dashboard `3000`, L
 - FASTPANEL, Nginx, Apache, PHP-FPM, Exim, Dovecot, ProFTPD, PostgreSQL, MySQL, Fail2ban, and existing unrelated hosted sites/mail services are protected infrastructure.
 
 ## 9. Resolved decisions, reconciled drift, and remaining engineering gates
+
+### 9.7 Admin-managed junk blacklists — CTO decision, 2027-01-01
+- Admins manage independent email-prefix and domain blacklist tables from Leads Explorer; each lead row has one-click prefix and domain actions.
+- Rules support exact matching plus `*` (any sequence) and `?` (one character) wildcards, case-insensitively. Prefix rules match the local part before `@` across all domains.
+- Domain shortcut `.gov` normalizes to `*.gov` and matches a domain with a `gov` label and any country suffix, including `company.gov`, `company.gov.uk`, and `company.gov.ca`; it does not match `companygov.com`. Other domain patterns use label-aware glob matching, e.g. `*.example.com` for subdomains and `*.gov.*` for country-suffixed government domains.
+- Creating a rule immediately marks all matching existing non-suppressed local leads `junk`, clears active processing leases, and records the matching rule/reason. Future leads are checked before verification/enrichment and again before local/remote Listmonk sync. The external source database remains read-only; matching external records are skipped in the remote sync ledger with the blacklist reason.
+- Disabling or deleting a rule affects future matching only; previously marked `junk` records are not automatically restored. Suppression state is never overwritten by a blacklist rule.
+
+### 9.6 Dual-source Listmonk subscriber sync — CTO decision, 2027-01-01
+- Remote source worker daily quota: 2,000 successful source records.
+- Local LeadPulse worker daily quota: 2,500 successful `valid`/`enriched` lead records.
+- Batch size: 100 records per worker batch.
+- Workers remain independent in execution, locking, ledgers, retries and daily quota accounting; only shared Listmonk/country/suppression utilities are common.
+- General is the all-country subscriber list. Every country-known eligible subscriber also belongs to its normalized country list.
+- Country values are normalized before list lookup; source records with no country belong to General only.
+- The external source remains read-only. Source field mapping is read from the configured connector.
+- Deployment must apply migration 017 and register both PM2 processes. Production activation is subject to the existing CI and release health-check workflow.
 
 ### 9.1 Database topology — CTO decision, 2026-12-29
 - **Two logical databases on the single PostgreSQL 17 instance:** `leadpulse_uk` (application DB, `DATABASE_URL` canonical) and `listmonk` (campaign DB, `CAMPAIGN_DATABASE_URL`), with restricted/least-privilege roles and **no** separate `listmonk-db` PostgreSQL 16 container or `listmonk_pgdata` volume. Remote campaign databases are not part of the single-VPS MVP runtime contract.

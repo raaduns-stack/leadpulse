@@ -12,6 +12,8 @@ const monitoredProcesses = [
   { name: 'web-dashboard', label: 'Web dashboard' },
   { name: 'crawlee-daemon', label: 'Crawlee daemon' },
   { name: 'enrich-worker', label: 'Enrichment worker' },
+  { name: 'listmonk-local-sync', label: 'Local Listmonk sync' },
+  { name: 'listmonk-remote-sync', label: 'Remote Listmonk sync' },
   { name: 'sender-relay', label: 'Campaign sender relay' },
   { name: 'reply-poller', label: 'Campaign reply poller' },
 ] as const;

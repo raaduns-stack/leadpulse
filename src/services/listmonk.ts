@@ -25,8 +25,14 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export async function getListmonkLists(): Promise<ListmonkList[]> {
-  const data = await request<{ results?: ListmonkList[] }>('/api/lists?per_page=100');
-  return (data?.results ?? []).filter(list => Number.isSafeInteger(list.id) && list.status !== 'archived');
+  const all: ListmonkList[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const data = await request<{ results?: ListmonkList[] }>(`/api/lists?per_page=100&page=${page}`);
+    const rows = data?.results ?? [];
+    all.push(...rows);
+    if (rows.length < 100) break;
+  }
+  return all.filter(list => Number.isSafeInteger(list.id) && list.status !== 'archived');
 }
 
 export async function assertListmonkList(listId: number): Promise<void> {
@@ -102,5 +108,25 @@ export async function blockListmonkDomain(domain: string): Promise<void> {
   } while ((page - 1) * 100 < total && page <= 100);
   for (let i = 0; i < ids.length; i += 100) {
     await request('/api/subscribers/blocklist', { method: 'PUT', body: JSON.stringify({ ids: ids.slice(i, i + 100) }) });
+  }
+}
+
+/** Ensure a private, single-opt-in segment exists without creating duplicate names. */
+export async function ensureListmonkList(name: string): Promise<number> {
+  const normalized = name.trim().toLowerCase();
+  if (!normalized) throw new Error('List name is required');
+  const existing = (await getListmonkLists()).find(list => list.name.trim().toLowerCase() === normalized);
+  if (existing) return existing.id;
+  try {
+    const created = await request<ListmonkList>('/api/lists', {
+      method: 'POST',
+      body: JSON.stringify({ name: name.trim(), type: 'private', optin: 'single', tags: [], description: 'LeadPulse subscriber segment' }),
+    });
+    if (!created || !Number.isSafeInteger(created.id)) throw new Error('Listmonk did not return the created list');
+    return created.id;
+  } catch (error) {
+    const raced = (await getListmonkLists()).find(list => list.name.trim().toLowerCase() === normalized);
+    if (raced) return raced.id;
+    throw error;
   }
 }
