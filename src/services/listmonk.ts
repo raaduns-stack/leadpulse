@@ -25,10 +25,27 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export async function getListmonkLists(): Promise<ListmonkList[]> {
-  const data = await request<{ results?: ListmonkList[] }>('/api/lists?per_page=100');
+  const data = await request<{ results?: ListmonkList[] }>('/api/lists?per_page=all');
   return (data?.results ?? []).filter(list => Number.isSafeInteger(list.id) && list.status !== 'archived');
 }
 
+
+export async function ensureListmonkList(name: string): Promise<number> {
+  const normalized = name.trim();
+  if (!normalized) throw new Error('List name is required');
+  const find = async () => (await getListmonkLists()).find(list => list.name.trim().toLowerCase() === normalized.toLowerCase());
+  const existing = await find();
+  if (existing) return existing.id;
+  try {
+    const created = await request<ListmonkList>('/api/lists', { method: 'POST', body: JSON.stringify({ name: normalized, description: 'LeadPulse subscriber segment: ' + normalized }) });
+    if (!created || !Number.isSafeInteger(created.id)) throw new Error('Listmonk did not return a valid list ID');
+    return created.id;
+  } catch (error) {
+    const raced = await find();
+    if (raced) return raced.id;
+    throw error;
+  }
+}
 export async function assertListmonkList(listId: number): Promise<void> {
   const list = await request<ListmonkList>('/api/lists/' + listId);
   if (!list || list.id !== listId || list.status === 'archived') throw new Error('Selected Listmonk list is unavailable');
