@@ -159,8 +159,6 @@ async function loadConfig():Promise<SourceConfig>{
   if(!config?.source_db_host||!config.source_db_name||!config.source_db_user||!config.source_db_pass_enc)
     throw new Error('Remote source connector is not configured');
   if(config.source_db_engine!=='mysql'&&config.source_db_engine!=='postgres')throw new Error('Unsupported source database engine');
-  const mapping=mappingOf(config.source_field_mapping);
-  if(!mapping.id&&!mapping.email)throw new Error('Remote source field mapping must identify the source id and email columns');
   return config;
 }
 async function main():Promise<void>{
