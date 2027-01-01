@@ -158,7 +158,7 @@ if [ "${LEADPULSE_APPLY_MIGRATIONS:-false}" = "true" ]; then
   # The application role cannot read Listmonk-owned tables; use the local PostgreSQL
   # superuser to back up the complete persistent database without changing grants.
   # Stage the archive in /tmp because the protected backup directory is root-only.
-  BACKUP_TMP="$(sudo -u postgres mktemp "/tmp/leadpulse-backup-$SHA-XXXXXX.dump")"
+  BACKUP_TMP="$(sudo -u postgres mktemp --suffix=.dump "/tmp/leadpulse-backup-$SHA-XXXXXX")"
   sudo -u postgres pg_dump --format=custom --no-owner --no-acl --dbname=leadpulse_uk --file="$BACKUP_TMP"
   test -s "$BACKUP_TMP" || { echo "Production DB backup is empty" >&2; exit 1; }
   BACKUP_TOC="$(sudo -u postgres pg_restore --list "$BACKUP_TMP")"
