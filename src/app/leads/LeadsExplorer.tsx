@@ -194,7 +194,7 @@ export default function LeadsExplorer({ role }: { role: string }) {
       </div>
       <div style={{ overflowX: 'auto', border: '1px solid #334155', borderRadius: 10, background: '#0f1929' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-          <thead><tr><th style={th}><input aria-label="Select all eligible on page" type="checkbox" checked={eligible.length > 0 && eligible.every(id => selected.includes(id))} onChange={e => setSelected(current => e.target.checked ? [...new Set([...current, ...eligible])] : current.filter(id => !eligible.includes(id))} /></th>{['Email','Contact / Company','Domain','Status','MX','Discovered','Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
+          <thead><tr><th style={th}><input aria-label="Select all eligible on page" type="checkbox" checked={eligible.length > 0 && eligible.every(id => selected.includes(id))} onChange={e => setSelected(current => e.target.checked ? [...new Set([...current, ...eligible])] : current.filter(id => !eligible.includes(id)))} /></th>{['Email','Contact / Company','Domain','Status','MX','Discovered','Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
           <tbody>{leads.map(l => <tr key={l.id}>
             <td style={td}><input aria-label={`Select ${l.email}`} type="checkbox" disabled={!['valid','enriched'].includes(l.status)} checked={selected.includes(l.id)} onChange={() => toggle(l.id)} /></td>
             <td style={td}><strong>{l.email}</strong></td>
