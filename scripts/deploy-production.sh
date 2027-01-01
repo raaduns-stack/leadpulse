@@ -155,9 +155,12 @@ if [ "${LEADPULSE_APPLY_MIGRATIONS:-false}" = "true" ]; then
   mkdir -p "$BACKUP_DIR"
   chmod 700 "$BACKUP_DIR"
   BACKUP_FILE="$BACKUP_DIR/leadpulse-$SHA-$(date -u +%Y%m%dT%H%M%SZ).dump"
-  pg_dump --format=custom --no-owner --no-acl --schema=public "$DATABASE_URL" --file "$BACKUP_FILE"
+  # Back up the complete persistent application database, including both public and Listmonk schemas.
+  pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" --file "$BACKUP_FILE"
   test -s "$BACKUP_FILE" || { echo "Production DB backup is empty" >&2; exit 1; }
-  pg_restore --list "$BACKUP_FILE" >/dev/null
+  BACKUP_TOC="$(pg_restore --list "$BACKUP_FILE")"
+  printf '%s\\n' "$BACKUP_TOC" | grep -q 'SCHEMA - public' || { echo "Production DB backup is missing public schema" >&2; exit 1; }
+  printf '%s\\n' "$BACKUP_TOC" | grep -q 'SCHEMA - listmonk' || { echo "Production DB backup is missing Listmonk schema" >&2; exit 1; }
   npm run db:migrate -- --apply
   npm run db:migrate -- --check
   chmod 600 "$BACKUP_FILE"
