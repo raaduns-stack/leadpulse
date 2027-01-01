@@ -9,7 +9,7 @@ export interface SenderReservation {
   smtpSecure: boolean; smtpUser: string | null; smtpPassword: string | null;
   appsScriptUrl: string | null; appsScriptSecret: string | null; campaignId: number | null;
 }
-export interface OutboundMessage { to: string; subject: string; text?: string; html?: string; replyTo?: string; }
+export interface OutboundMessage { to: string; subject: string; text?: string; html?: string; replyTo?: string; cc?: string; bcc?: string; }
 
 function normalizedEmail(value: string): string {
   const email = value.trim().toLowerCase();
@@ -97,14 +97,35 @@ export async function dispatchMessage(pool: Pool, reservation: SenderReservation
     let providerMessageId: string | null = null;
     if (reservation.providerType === 'google_apps_script') {
       if (!reservation.appsScriptUrl || !reservation.appsScriptSecret) throw new Error('Apps Script sender is not configured');
+      // Google Apps Script Web Apps commonly use the legacy plain-text contract:
+      // { secret, to, subject, body, senderName, replyTo }. Keep that contract
+      // explicit; do not require the script to understand LeadPulse's text/html fields.
       const plainText = message.text ?? '';
-      const response = await fetch(reservation.appsScriptUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ secret: reservation.appsScriptSecret, to: message.to, subject: message.subject, body: plainText, text: plainText, html: message.html, senderName: reservation.senderName, replyTo: message.replyTo || reservation.replyToEmail || reservation.senderEmail }), signal: AbortSignal.timeout(30_000) });
+      const payload = {
+        secret: reservation.appsScriptSecret,
+        to: message.to,
+        subject: message.subject,
+        body: plainText,
+        senderName: reservation.senderName,
+        replyTo: message.replyTo || reservation.replyToEmail || reservation.senderEmail,
+        ...(message.cc ? { cc: message.cc } : {}),
+        ...(message.bcc ? { bcc: message.bcc } : {}),
+      };
+      const response = await fetch(reservation.appsScriptUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(30_000),
+      });
       const responseText = await response.text();
-      if (!response.ok) throw new Error(`Apps Script dispatch failed with HTTP ${response.status}: ${responseText.slice(0, 300)}`);
+      if (!response.ok) throw new Error(`Apps Script dispatch failed with HTTP ${response.status}: ${responseText.slice(0, 500)}`);
       let body: { status?: string; message?: string; messageId?: string };
       try { body = JSON.parse(responseText) as typeof body; }
-      catch { throw new Error('Apps Script returned a non-JSON response'); }
-      if (body.status?.toLowerCase() !== 'success') throw new Error(`Apps Script rejected dispatch: ${(body.message || body.status || 'missing success status').slice(0, 300)}`);
+      catch { throw new Error(`Apps Script returned non-JSON response (HTTP ${response.status}): ${responseText.slice(0, 300)}`); }
+      if (body.status?.toLowerCase() !== 'success') {
+        const reason = body.message || body.status || 'missing success status';
+        throw new Error(`Apps Script rejected dispatch (HTTP ${response.status}): ${reason.slice(0, 500)}`);
+      }
       providerMessageId = body.messageId ?? null;
     } else {
       if (!reservation.smtpHost || !reservation.smtpUser || !reservation.smtpPassword) throw new Error('SMTP sender is not configured');
