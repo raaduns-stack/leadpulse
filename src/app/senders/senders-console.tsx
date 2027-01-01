@@ -1,14 +1,14 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 
-type Sender = { id:number; label:string; sender_name:string; sender_email:string; provider_type:string; daily_limit:number; is_active:boolean; health_status:string; sent_24h:number; last_error:string|null };
+type Sender = { id:number|string; label:string; sender_name:string; sender_email:string; provider_type:string; daily_limit:number; is_active:boolean; health_status:string; sent_24h:number; last_error:string|null };
 const empty = { providerType:'google_apps_script', label:'', senderName:'', senderEmail:'', replyToEmail:'', smtpHost:'smtp.gmail.com', smtpPort:'587', smtpSecure:false, smtpUser:'', smtpPassword:'', appsScriptUrl:'', appsScriptSecret:'', imapHost:'', imapPort:'993', imapSecure:true, imapUser:'', imapPassword:'', dailyLimit:'100', minDelaySeconds:'45', maxJitterSeconds:'30' };
 export default function SendersConsole() {
   const [senders,setSenders] = useState<Sender[]>([]); const [form,setForm] = useState(empty); const [recipient,setRecipient] = useState(''); const [busy,setBusy] = useState(false); const [notice,setNotice] = useState(''); const [showCode,setShowCode] = useState(true); const [showAddSender,setShowAddSender] = useState(false);
   const load = useCallback(async()=>{ const r=await fetch('/api/campaign/senders',{cache:'no-store'}); if(r.ok){const data=await r.json();setSenders(data.senders??[]);} },[]);
   useEffect(()=>{void load();},[load]);
   const save = async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);setNotice('');try{const r=await fetch('/api/campaign/senders',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(form)});const d=await r.json();if(!r.ok)throw new Error(d.error??'Save failed');setForm(empty);setShowAddSender(false);setNotice('Sender saved.');await load();}catch(e){setNotice(e instanceof Error?e.message:'Save failed');}finally{setBusy(false);}};
-  const test = async(id:number)=>{if(!recipient.trim()){setNotice('Enter the test recipient email first.');return;}setBusy(true);setNotice('');try{const r=await fetch('/api/campaign/senders/test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({senderId:id,recipient})});const d=await r.json();if(!r.ok)throw new Error(d.error??'Test failed');setNotice('Test email accepted by sender.');await load();}catch(e){setNotice(e instanceof Error?e.message:'Test failed');}finally{setBusy(false);}};
+  const test = async(id:number)=>{if(!recipient.trim()){setNotice('Enter the test recipient email first.');return;}setBusy(true);setNotice('');try{const r=await fetch('/api/campaign/senders/test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({senderId:String(id),recipient:recipient.trim()})});const d=await r.json();if(!r.ok)throw new Error(d.error??'Test failed');setNotice('Test email accepted by sender.');await load();}catch(e){setNotice(e instanceof Error?e.message:'Test failed');}finally{setBusy(false);}};
   const code = `const SHARED_SECRET = 'PASTE_THE_SAME_SECRET_IN_LEADPULSE';
 function doPost(e) {
   const data = JSON.parse(e.postData.contents || '{}');
