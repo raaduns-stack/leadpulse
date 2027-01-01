@@ -270,3 +270,7 @@ const label: React.CSSProperties = { color: '#cbd5e1', fontSize: 12, fontWeight:
 const panel: React.CSSProperties = { background: '#111c2e', border: '1px solid #334155', borderRadius: 10, padding: 16 };
 const th: React.CSSProperties = { textAlign: 'left', padding: 12, color: '#94a3b8', borderBottom: '1px solid #334155', whiteSpace: 'nowrap' };
 const td: React.CSSProperties = { padding: 12, borderBottom: '1px solid #1e293b', verticalAlign: 'top' };
+const panel: React.CSSProperties = { border: '1px solid #334155', background: '#111c2e', borderRadius: 12, padding: '20px clamp(14px, 2vw, 24px)' };
+const sectionTitle: React.CSSProperties = { fontSize: 19, fontWeight: 700, margin: '0 0 8px' };
+const helpText: React.CSSProperties = { color: '#94a3b8', fontSize: 13, lineHeight: 1.6, margin: '8px 0 16px' };
+const menuButton: React.CSSProperties = { textAlign: 'left', background: '#1e293b', border: '1px solid #475569', color: '#e5e7eb', borderRadius: 6, padding: '7px 9px', cursor: 'pointer' };
