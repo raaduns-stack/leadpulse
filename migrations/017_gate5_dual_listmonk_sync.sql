@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS listmonk_local_syncs (
   lead_id BIGINT NOT NULL UNIQUE REFERENCES extracted_emails(id) ON DELETE CASCADE,
   idempotency_key VARCHAR(128) NOT NULL UNIQUE,
   status VARCHAR(16) NOT NULL DEFAULT 'pending'
-    CHECK (status IN ('pending','processing','synced','failed','suppressed','dead_letter')),
+    CHECK (status IN ('pending','processing','synced','failed','suppressed','skipped','dead_letter')),
   listmonk_subscriber_id BIGINT,
   attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   max_attempts INTEGER NOT NULL DEFAULT 5 CHECK (max_attempts BETWEEN 1 AND 20),
