@@ -60,6 +60,7 @@ Expected local service ports from the specifications include dashboard `3000`, L
 - **Enrichment (SearXNG + smolagents):** Self-hosted FastAPI + `smolagents` microservice (`127.0.0.1:8090/enrich`) over local SearXNG JSON (`127.0.0.1:8080/search`), with zero per-lead SaaS fees.
   - Domain-level deduplication for company profiles and free-webmail bypass.
   - Exact-email lookup first before any disambiguated fallback.
+  - Both `valid` and `catch_all` verified leads are eligible for enrichment. Catch-all classification must remain `catch_all` after enrichment; enrichment must not promote it to `valid`.
   - Dynamic admin-controlled parameters in `system_settings` (no hardcoded ceilings): `enrichment_concurrency`, `enrichment_min_delay_seconds`, `enrichment_max_jitter_seconds`, `enrichment_daily_request_cap` (`0` = unlimited admin override), `enrichment_searxng_engines`, `enrichment_retry_limit`, and `enrichment_timeout_seconds`.
   - Configurable LLM synthesis (local Ollama default, e.g., `qwen2.5:7b`, with optional low-cost providers such as `gemini_flash_lite` or `gpt_4o_mini`).
   - Automated `settings.yml` sync & soft reload via `execFile` (no shell interpolation), with `NO_PROXY=127.0.0.1,localhost,searxng,postgres` (plus `reacher` where applicable) so `httpx.AsyncClient(..., trust_env=True)` keeps local traffic unproxied.
