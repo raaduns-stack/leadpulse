@@ -30,19 +30,25 @@ export async function getListmonkLists(): Promise<ListmonkList[]> {
 }
 
 
+const ensuredListIds = new Map<string, number>();
+
 export async function ensureListmonkList(name: string): Promise<number> {
   const normalized = name.trim();
   if (!normalized) throw new Error('List name is required');
+  const cacheKey = normalized.toLowerCase();
+  const cached = ensuredListIds.get(cacheKey);
+  if (cached) return cached;
   const find = async () => (await getListmonkLists()).find(list => list.name.trim().toLowerCase() === normalized.toLowerCase());
   const existing = await find();
-  if (existing) return existing.id;
+  if (existing) { ensuredListIds.set(cacheKey, existing.id); return existing.id; }
   try {
     const created = await request<ListmonkList>('/api/lists', { method: 'POST', body: JSON.stringify({ name: normalized, description: 'LeadPulse subscriber segment: ' + normalized }) });
     if (!created || !Number.isSafeInteger(created.id)) throw new Error('Listmonk did not return a valid list ID');
+    ensuredListIds.set(cacheKey, created.id);
     return created.id;
   } catch (error) {
     const raced = await find();
-    if (raced) return raced.id;
+    if (raced) { ensuredListIds.set(cacheKey, raced.id); return raced.id; }
     throw error;
   }
 }
