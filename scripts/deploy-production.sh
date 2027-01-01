@@ -39,6 +39,13 @@ trap rollback EXIT
 
 ln -sfn "$ROOT/.env" "$RELEASE/.env"
 cd "$RELEASE"
+if [ "$PREVIOUS" = "$RELEASE" ]; then
+  echo "Refusing to replace dependencies in the active production release" >&2
+  exit 1
+fi
+# A failed prior install can leave a partial tree; remove only this inactive release's
+# dependencies before npm ci so npm never has to reconcile a corrupt node_modules tree.
+rm -rf -- "$RELEASE/node_modules"
 npm ci
 npm run build
 
