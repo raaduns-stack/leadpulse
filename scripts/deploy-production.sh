@@ -40,9 +40,10 @@ trap rollback EXIT
 # Retain the active release plus the five most recently deployed alternatives.
 # Run only after the new release has passed its production health check.
 prune_production_releases() {
-  local current_release release link resolved process_path referenced in_use removed kept
+  local current_release release link resolved process_path referenced in_use removed kept i
   local -a recent=() candidates=() symlink_sources=() symlink_targets=() process_paths=()
   local -A keep=()
+  local removed_total=0
 
   current_release="$(readlink -f "$CURRENT")"
   if [[ -z "$current_release" || "$current_release" != "$ROOT/releases/"* || ! -d "$current_release" ]]; then
@@ -52,7 +53,7 @@ prune_production_releases() {
   keep["$current_release"]=1
 
   mapfile -t recent < <(
-    find "$ROOT/releases" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\\n' |
+    find "$ROOT/releases" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' |
       sort -nr | cut -d' ' -f2-
   )
   kept=0
@@ -114,15 +115,12 @@ prune_production_releases() {
 
       rm -rf --one-file-system -- "$release"
       removed=$((removed + 1))
+      removed_total=$((removed_total + 1))
     done
     [[ "$removed" -gt 0 ]] || break
   done
 
-  echo "Release retention: kept active release plus five recent releases; removed $(
-    printf '%s\\n' "${candidates[@]}" | while IFS= read -r path; do
-      [[ -n "$path" && ! -e "$path" ]] && echo 1
-    done | wc -l
-  ) obsolete release directories"
+  echo "Release retention: kept active release plus five recent releases; removed $removed_total obsolete release directories"
 }
 
 ln -sfn "$ROOT/.env" "$RELEASE/.env"
