@@ -3,7 +3,7 @@
 ## Routing & Ingress
 - Public hosts: `https://leadspulse.uk` (landing & `/main` dashboard) and `https://campaign.leadspulse.uk` (Listmonk campaign UI).
 - Cookie scope: `.leadspulse.uk` (`HttpOnly`, `SameSite=Lax`, `Secure`).
-- Nginx (`auth_request` on `campaigns.leadspulse.uk`) is the sole public HTTPS ingress (ports 80/443).
+- Nginx (`auth_request` on `campaign.leadspulse.uk`) is the sole public HTTPS ingress (ports 80/443).
 
 ## Database & Runtime Boundaries
 - Single PostgreSQL 17 instance and persistent application database (`leadpulse_uk`); Listmonk is isolated in schema `listmonk` with a least-privilege role. No second DB/container/volume or persistent staging/dev DB.
