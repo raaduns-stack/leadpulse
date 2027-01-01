@@ -39,7 +39,6 @@ export async function upsertListmonkSubscriber(input: {
 }): Promise<number> {
   const listIds = [...new Set(input.listIds ?? (input.listId ? [input.listId] : []))];
   if (!listIds.length || listIds.some(id => !Number.isSafeInteger(id) || id < 1)) throw new Error('At least one valid Listmonk list is required');
-  for (const listId of listIds) await assertListmonkList(listId);
   const email = input.email.trim().toLowerCase();
   const search = new URLSearchParams({ search: email, per_page: '100' });
   const found = await request<{ results?: ListmonkSubscriber[] }>('/api/subscribers?' + search.toString());
