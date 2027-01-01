@@ -1,6 +1,6 @@
 # Gate 5 — Filtering, Export, Suppression & Listmonk Push
 
-**Status:** IMPLEMENTED — production deployment pending CI/merge; live segment push awaits an active Listmonk destination list.
+**Status:** IN PROGRESS — dual-source subscriber workers implemented on `feat/gate5-dual-listmonk-sync-workers`; CI and production verification pending.
 
 ## Delivered
 - Authenticated Leads Explorer with parameterized status/keyword filters and bounded pagination.
@@ -8,21 +8,26 @@
 - Admin/operator suppression by normalized email or domain, transactional updates, audit history and case-insensitive suppression matching.
 - Forward-only migration 014 adds the suppressed lead state, suppression audit records, actor/timestamps, worker-proof status preservation and per-lead/list sync idempotency/lease records.
 - New extracted leads matching an existing suppression are inserted directly as suppressed; workers cannot revive a suppressed lead.
-- Listmonk list discovery and selected-list segment push. Existing subscribers are patched without replacing other list memberships; disabled, blocklisted or unsubscribed recipients are not re-subscribed.
+- Existing manual Listmonk segment push remains available. Existing subscribers are patched without replacing other list memberships; disabled, blocklisted or unsubscribed recipients are not re-subscribed.
+- Two independent background workers: Remote MariaDB → Listmonk (2,000 successful source records/day) and local `extracted_emails` → Listmonk (2,500/day), each reading batches of 100.
+- Separate remote/local sync ledgers, daily usage counters, idempotency keys, advisory locks, bounded retries, leases and dead-letter states.
+- Both workers check email/domain suppression before dispatch and assign every eligible subscriber to `General` plus the normalized country list. Missing private lists are created automatically through the Listmonk API; country aliases and ISO-2 codes are normalized before list lookup.
+- Remote worker reads the configured MySQL/PostgreSQL source connector using `source_field_mapping`, verified TLS and the existing public-destination/allowlist checks. It does not write to the remote source dataset.
+- Local worker selects only `valid`/`enriched` `extracted_emails`; country is taken from the associated internal client record or keyword campaign country code.
 - Suppression is propagated to Listmonk blocklist; propagation failures are recorded in the suppression audit.
 - Leads Explorer navigation added to the authenticated dashboard.
 
 ## Production integration observation
-The configured Listmonk API responds successfully, but currently contains zero active lists and zero subscribers. The UI reports that a destination list must be created in the Campaigns workspace before a real segment can be pushed. No list was invented or created by this implementation.
+The earlier Gate 5 baseline observed zero active Listmonk lists and subscribers. The dual-source workers now ensure the required private `General` and country lists exist before subscriber upsert; live production state remains unverified until deployment.
 
 ## Verification
 - Unit tests cover CSV safety and Listmonk API create/update/list/suppression behavior.
-- Full unit suite, TypeScript typecheck and Next.js production build run on the implementation branch.
+- CI runs the full unit suite, TypeScript typecheck and Next.js production build on the implementation branch.
 - CI PostgreSQL migration/integration tests use the ephemeral runner database only.
-- Production migration 014 is applied by the existing automatic deployment workflow after the existing LeadPulse public-schema backup.
+- Production migrations 014 and 017 are applied by the existing automatic deployment workflow after the existing LeadPulse public-schema backup.
 
 ## Data boundaries
 - Existing production PostgreSQL application database only.
 - No staging/development database and no new persistent database.
 - No source dataset writes.
-- No live subscriber push until an active destination list is available.
+- Subscriber workers are registered in PM2 but require a successfully applied migration, configured Listmonk API and source connector before they can sync. Production subscriber counts and worker health must be verified after deployment.
