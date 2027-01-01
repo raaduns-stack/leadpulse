@@ -38,7 +38,7 @@
 
 ### Gate 3 — Crawl, Document Extraction & SSRF Guard
 
-- **Tasks:** Continuous Crawlee ingestion, HTML email extraction and obfuscation decoding, binary document parsing via worker threads, robots/rate limits, SSRF protections and stale-lock reaping.
+- **Tasks:** Continuous Crawlee ingestion, HTML email extraction and obfuscation decoding, binary document parsing via worker threads, robots.txt bypass, request-rate limits, SSRF protections and stale-lock reaping.
 - **Status:** NOT STARTED.
 - **Tech:** Node.js/TypeScript, Crawlee, `worker_threads`, document parsers.
 
