@@ -34,14 +34,14 @@ async function reapExpired(client: import('pg').PoolClient): Promise<void> {
   await reapExpiredLeadLeases(client);
 }
 
-async function claimBatch(limit: number, leaseSeconds: number): Promise<Lead[]> {
+async function claimBatch(limit: number, leaseSeconds: number, includeVerified: boolean): Promise<Lead[]> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     await reapExpired(client);
     const result = await client.query<Lead>(`WITH picked AS (
       SELECT id,status AS prior_status FROM extracted_emails
-      WHERE (status='pending' OR (status IN ('valid','catch_all') AND enriched_at IS NULL))
+      WHERE (status='pending' OR ($3 AND status IN ('valid','catch_all') AND enriched_at IS NULL))
         AND (available_at IS NULL OR available_at <= NOW())
       ORDER BY CASE WHEN status='pending' THEN 0 ELSE 1 END, discovered_at, id
       FOR UPDATE SKIP LOCKED LIMIT $1
@@ -49,7 +49,7 @@ async function claimBatch(limit: number, leaseSeconds: number): Promise<Lead[]> 
     UPDATE extracted_emails e SET status='processing', locked_at=NOW(),
       lease_expires_at=NOW()+make_interval(secs => $2), updated_at=NOW()
     FROM picked WHERE e.id=picked.id
-    RETURNING e.id,e.email,e.domain,e.source_url,picked.prior_status,e.smtp_status`, [limit, leaseSeconds]);
+    RETURNING e.id,e.email,e.domain,e.source_url,picked.prior_status,e.smtp_status`, [limit, leaseSeconds, includeVerified]);
     await client.query('COMMIT');
     return result.rows;
   } catch (error) {
@@ -237,7 +237,7 @@ async function main():Promise<void> {
   const once=process.argv.includes('--once');
   while(!stopping) {
     const config=await settings();
-    const batch=await claimBatch(Math.max(1,config.enrichment_concurrency),Math.max(300,config.enrichment_timeout_seconds*(config.enrichment_retry_limit+1)+60));
+    const batch=await claimBatch(Math.max(1,config.enrichment_concurrency),Math.max(300,config.enrichment_timeout_seconds*(config.enrichment_retry_limit+1)+60),config.enrichment_provider !== 'disabled');
     if (!batch.length) {
       if (once) break;
       await sleep(3000); continue;
