@@ -56,9 +56,11 @@ BEGIN
       regex := regex || '.*';
     ELSIF ch = '?' THEN
       regex := regex || '.';
+    ELSIF ch = '.' OR ch = '+' THEN
+      regex := regex || E'\\\\' || ch;
     ELSE
-      regex := regex || regexp_replace(ch, '([\\.^$|()\[\]{}+])', '\\\1', 'g');
-    END IF;
+      regex := regex || ch;
+
   END LOOP;
   regex := regex || '$';
   RETURN normalized_candidate ~* regex;
