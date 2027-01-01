@@ -15,7 +15,7 @@ export function normalizeBlacklistPattern(value: string, kind: BlacklistKind): s
     } else if (!/^[a-z0-9*?.-]+$/i.test(pattern) || pattern.includes('..')) {
       throw new Error('Invalid domain wildcard pattern');
     }
-  } else if (!/^[a-z0-9._+*-?]+$/i.test(pattern)) {
+  } else if (!/^[a-z0-9._+*?-]+$/i.test(pattern)) {
     throw new Error('Invalid email prefix pattern');
   }
   if (!pattern || pattern.length > (kind === 'domain' ? 253 : 100)) throw new Error('Invalid blacklist pattern length');
