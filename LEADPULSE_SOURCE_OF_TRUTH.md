@@ -95,6 +95,13 @@ Expected local service ports from the specifications include dashboard `3000`, L
 
 ## 9. Resolved decisions, reconciled drift, and remaining engineering gates
 
+### 9.7 Admin-managed junk blacklists — CTO decision, 2027-01-01
+- Admins manage independent email-prefix and domain blacklist tables from Leads Explorer; each lead row has one-click prefix and domain actions.
+- Rules support exact matching plus `*` (any sequence) and `?` (one character) wildcards, case-insensitively. Prefix rules match the local part before `@` across all domains.
+- Domain shortcut `.gov` normalizes to `*.gov` and matches a domain with a `gov` label and any country suffix, including `company.gov`, `company.gov.uk`, and `company.gov.ca`; it does not match `companygov.com`. Other domain patterns use label-aware glob matching, e.g. `*.example.com` for subdomains and `*.gov.*` for country-suffixed government domains.
+- Creating a rule immediately marks all matching existing non-suppressed local leads `junk`, clears active processing leases, and records the matching rule/reason. Future leads are checked before verification/enrichment and again before local/remote Listmonk sync. The external source database remains read-only; matching external records are skipped in the remote sync ledger with the blacklist reason.
+- Disabling or deleting a rule affects future matching only; previously marked `junk` records are not automatically restored. Suppression state is never overwritten by a blacklist rule.
+
 ### 9.6 Dual-source Listmonk subscriber sync — CTO decision, 2027-01-01
 - Remote source worker daily quota: 2,000 successful source records.
 - Local LeadPulse worker daily quota: 2,500 successful `valid`/`enriched` lead records.
