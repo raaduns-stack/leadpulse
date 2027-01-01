@@ -37,6 +37,94 @@ rollback() {
 }
 trap rollback EXIT
 
+# Retain the active release plus the five most recently deployed alternatives.
+# Run only after the new release has passed its production health check.
+prune_production_releases() {
+  local current_release release link resolved process_path referenced in_use removed kept
+  local -a recent=() candidates=() symlink_sources=() symlink_targets=() process_paths=()
+  local -A keep=()
+
+  current_release="$(readlink -f "$CURRENT")"
+  if [[ -z "$current_release" || "$current_release" != "$ROOT/releases/"* || ! -d "$current_release" ]]; then
+    echo "Release retention skipped: current release target is invalid" >&2
+    return 1
+  fi
+  keep["$current_release"]=1
+
+  mapfile -t recent < <(
+    find "$ROOT/releases" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\\n' |
+      sort -nr | cut -d' ' -f2-
+  )
+  kept=0
+  for release in "${recent[@]}"; do
+    [[ "$release" == "$current_release" ]] && continue
+    keep["$release"]=1
+    kept=$((kept + 1))
+    [[ "$kept" -ge 5 ]] && break
+  done
+
+  for release in "${recent[@]}"; do
+    [[ -n "${keep[$release]+x}" ]] || candidates+=("$release")
+  done
+
+  # Snapshot external symlinks and running process paths before deleting anything.
+  while IFS= read -r -d '' link; do
+    resolved="$(readlink -f -- "$link" 2>/dev/null || true)"
+    [[ -n "$resolved" ]] || continue
+    symlink_sources+=("$link")
+    symlink_targets+=("$resolved")
+  done < <(find /opt /var/www -type l -print0 2>/dev/null)
+
+  for process_path in /proc/[0-9]*/cwd /proc/[0-9]*/exe; do
+    resolved="$(readlink "$process_path" 2>/dev/null || true)"
+    [[ -n "$resolved" ]] && process_paths+=("$resolved")
+  done
+
+  # A candidate referenced by another symlink or active process is preserved.
+  # Repeat passes allow dependent obsolete releases to be removed safely first.
+  while :; do
+    removed=0
+    for release in "${candidates[@]}"; do
+      [[ -d "$release" && ! -L "$release" ]] || continue
+      resolved="$(realpath -e -- "$release" 2>/dev/null || true)"
+      [[ "$resolved" == "$release" && "$(dirname "$resolved")" == "$ROOT/releases" ]] || continue
+
+      referenced=0
+      for i in "${!symlink_sources[@]}"; do
+        link="${symlink_sources[$i]}"
+        resolved="${symlink_targets[$i]}"
+        case "$resolved" in
+          "$release"|"$release"/*)
+            case "$link" in
+              "$release"|"$release"/*) ;;
+              *) referenced=1; break ;;
+            esac
+            ;;
+        esac
+      done
+      [[ "$referenced" -eq 0 ]] || continue
+
+      in_use=0
+      for process_path in "${process_paths[@]}"; do
+        case "$process_path" in
+          "$release"|"$release"/*) in_use=1; break ;;
+        esac
+      done
+      [[ "$in_use" -eq 0 ]] || continue
+
+      rm -rf --one-file-system -- "$release"
+      removed=$((removed + 1))
+    done
+    [[ "$removed" -gt 0 ]] || break
+  done
+
+  echo "Release retention: kept active release plus five recent releases; removed $(
+    printf '%s\\n' "${candidates[@]}" | while IFS= read -r path; do
+      [[ -n "$path" && ! -e "$path" ]] && echo 1
+    done | wc -l
+  ) obsolete release directories"
+}
+
 ln -sfn "$ROOT/.env" "$RELEASE/.env"
 cd "$RELEASE"
 if [ "$PREVIOUS" = "$RELEASE" ]; then
@@ -101,6 +189,7 @@ for attempt in $(seq 1 30); do
     trap - EXIT
     pm2 delete crawleforge-daemon >/dev/null 2>&1 || true
     pm2 save >/dev/null 2>&1 || true
+    prune_production_releases || echo "WARNING: release retention did not complete; no active release was changed" >&2
     echo "Deployed $SHA successfully"
     exit 0
   fi
