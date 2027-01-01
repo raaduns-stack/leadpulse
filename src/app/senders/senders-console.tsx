@@ -14,11 +14,53 @@ export default function SendersConsole() {
   const saveImap = async(e:React.FormEvent)=>{e.preventDefault();if(!editingSender)return;setBusy(true);setNotice('');setNoticeError(false);try{const r=await fetch('/api/campaign/senders',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({senderId:String(editingSender.id),imapHost:imapForm.host,imapPort:Number(imapForm.port),imapUser:imapForm.user,imapPassword:imapForm.password,imapSecure:imapForm.secure})});const d=await r.json();if(!r.ok)throw new Error(d.error??'IMAP update failed');setEditingSender(null);setNotice('Reply and bounce inbox settings saved.');await load();}catch(e){setNotice(e instanceof Error?e.message:'IMAP update failed');setNoticeError(true);}finally{setBusy(false);}};
   const test = async(id:number)=>{if(!recipient.trim()){setNotice('Enter the test recipient email first.');return;}setBusy(true);setNotice('');setNoticeError(false);try{const r=await fetch('/api/campaign/senders/test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({senderId:String(id),recipient:recipient.trim()})});const d=await r.json();if(!r.ok)throw new Error(d.error??'Test failed');setNotice('Test email accepted by sender.');await load();}catch(e){setNotice(e instanceof Error?e.message:'Test failed');setNoticeError(true);}finally{setBusy(false);}};
   const code = `const SHARED_SECRET = 'PASTE_THE_SAME_SECRET_IN_LEADPULSE';
+
 function doPost(e) {
-  const data = JSON.parse(e.postData.contents || '{}');
-  if (data.secret !== SHARED_SECRET) return ContentService.createTextOutput(JSON.stringify({status:'error'})).setMimeType(ContentService.MimeType.JSON);
-  GmailApp.sendEmail(data.to, data.subject, data.text || '', {htmlBody:data.html || undefined, name:data.senderName || undefined, replyTo:data.replyTo || undefined});
-  return ContentService.createTextOutput(JSON.stringify({status:'success'})).setMimeType(ContentService.MimeType.JSON);
+  try {
+    if (!e || !e.postData || !e.postData.contents) {
+      throw new Error("Missing POST request body");
+    }
+
+    const data = JSON.parse(e.postData.contents);
+
+    if (data.secret !== SHARED_SECRET) {
+      return jsonResponse({
+        status: "error",
+        message: "Unauthorized"
+      });
+    }
+
+    const body = data.text || data.body;
+    if (!data.to || !data.subject || !body) {
+      throw new Error("Recipient, subject and plain-text body are required");
+    }
+
+    const options = {};
+    if (data.senderName) options.name = data.senderName;
+    if (data.cc) options.cc = data.cc;
+    if (data.bcc) options.bcc = data.bcc;
+    if (data.replyTo) options.replyTo = data.replyTo;
+
+    // Deliberately send plain text only. The html field is ignored.
+    GmailApp.sendEmail(data.to, data.subject, body, options);
+
+    return jsonResponse({
+      status: "success",
+      message: "Plain-text email sent successfully",
+      format: "text"
+    });
+  } catch (err) {
+    return jsonResponse({
+      status: "error",
+      message: String(err)
+    });
+  }
+}
+
+function jsonResponse(payload) {
+  return ContentService
+    .createTextOutput(JSON.stringify(payload))
+    .setMimeType(ContentService.MimeType.JSON);
 }`;
   const field = (label:string, child:React.ReactNode, wide=false) => <label className={wide?'field wide':'field'}>{label}{child}</label>;
   const input = (value:string,onChange:(v:string)=>void,props:Record<string,unknown>={}) => <input value={value} onChange={e=>onChange(e.target.value)} {...props}/>;
