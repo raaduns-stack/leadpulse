@@ -57,7 +57,7 @@ BEGIN
     ELSIF ch = '?' THEN
       regex := regex || '.';
     ELSIF ch = '.' OR ch = '+' THEN
-      regex := regex || E'\\\\' || ch;
+      regex := regex || chr(92) || ch;
     ELSE
       regex := regex || ch;
     END IF;
