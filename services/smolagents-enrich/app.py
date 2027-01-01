@@ -43,7 +43,7 @@ async def query_searxng(client: httpx.AsyncClient, base: str, query: str, engine
         try:
             response = await client.get(
                 base,
-                params={"q": query, "engines": ",".join(engines)},
+                params={"q": query, "engines": ",".join(engines), "format": "json"},
                 headers={"X-Forwarded-For": "127.0.0.1", "X-Real-IP": "127.0.0.1"},
                 follow_redirects=False,
             )
