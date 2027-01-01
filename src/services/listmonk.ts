@@ -110,3 +110,23 @@ export async function blockListmonkDomain(domain: string): Promise<void> {
     await request('/api/subscribers/blocklist', { method: 'PUT', body: JSON.stringify({ ids: ids.slice(i, i + 100) }) });
   }
 }
+
+/** Ensure a private, single-opt-in segment exists without creating duplicate names. */
+export async function ensureListmonkList(name: string): Promise<number> {
+  const normalized = name.trim().toLowerCase();
+  if (!normalized) throw new Error('List name is required');
+  const existing = (await getListmonkLists()).find(list => list.name.trim().toLowerCase() === normalized);
+  if (existing) return existing.id;
+  try {
+    const created = await request<ListmonkList>('/api/lists', {
+      method: 'POST',
+      body: JSON.stringify({ name: name.trim(), type: 'private', optin: 'single', tags: [], description: 'LeadPulse subscriber segment' }),
+    });
+    if (!created || !Number.isSafeInteger(created.id)) throw new Error('Listmonk did not return the created list');
+    return created.id;
+  } catch (error) {
+    const raced = (await getListmonkLists()).find(list => list.name.trim().toLowerCase() === normalized);
+    if (raced) return raced.id;
+    throw error;
+  }
+}
