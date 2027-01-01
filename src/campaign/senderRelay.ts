@@ -221,7 +221,7 @@ async function syncListmonkSuppression(email: string, type: 'hard_bounce'|'unsub
   const username = process.env.LISTMONK_API_USER;
   const token = process.env.LISTMONK_API_TOKEN;
   if (!base || !username || !token) throw new Error('Listmonk API credentials are not configured');
-  const auth = `Basic ${Buffer.from(`${username}:${token}`).toString('base64')}`;
+  const auth = `token ${username}:${token}`;
   const url = new URL('/api/subscribers', base);
   url.searchParams.set('search', email);
   url.searchParams.set('per_page', '100');
@@ -251,8 +251,8 @@ export async function pauseListmonkCampaign(campaignId: number): Promise<void> {
   const token = process.env.LISTMONK_API_TOKEN;
   if (!base || !username || !token) throw new Error('Listmonk API credentials are not configured');
   const url = new URL(`/api/campaigns/${campaignId}/status`, base);
-  const auth = Buffer.from(`${username}:${token}`).toString('base64');
-  const response = await fetch(url, { method: 'PUT', headers: { authorization: `Basic ${auth}`, 'content-type': 'application/json' }, body: JSON.stringify({ status: 'paused' }), signal: AbortSignal.timeout(15000) });
+  const auth = `token ${username}:${token}`;
+  const response = await fetch(url, { method: 'PUT', headers: { authorization: auth, 'content-type': 'application/json' }, body: JSON.stringify({ status: 'paused' }), signal: AbortSignal.timeout(15000) });
   if (response.status === 400 || response.status === 404) {
     const body = await response.json().catch(() => ({})) as { message?: string };
     if (response.status === 400 && /not running|status/i.test(body.message ?? '')) return;
