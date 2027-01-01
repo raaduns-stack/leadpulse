@@ -14,6 +14,8 @@
     "typecheck": "tsc --noEmit",
     "db:migrate": "node scripts/migrate.mjs",
     "enrich-worker": "node --env-file=/opt/leadpulse/.env --experimental-strip-types src/workers/enrichWorker.ts",
+    "listmonk-local-sync": "node --env-file=/opt/leadpulse/.env --experimental-strip-types src/workers/listmonkLocalSyncWorker.ts",
+    "listmonk-remote-sync": "node --env-file=/opt/leadpulse/.env --experimental-strip-types src/workers/listmonkRemoteSyncWorker.ts",
     "discovery-worker": "node --env-file=/opt/leadpulse/.env --experimental-strip-types src/workers/discovery-worker.ts",
     "sender-relay": "node --env-file=/opt/leadpulse/.env --experimental-strip-types src/campaign/relayServer.ts",
     "reply-poller": "node --env-file=/opt/leadpulse/.env --experimental-strip-types src/campaign/replyPoller.ts",
