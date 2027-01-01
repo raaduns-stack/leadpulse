@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { findBlacklistMatch } from '../services/leadBlacklist.ts';
 import mysql from 'mysql2/promise';
 import pg from 'pg';
 import { createDatabasePool } from '../db.ts';
@@ -119,6 +120,11 @@ async function processRow(row:SourceRow):Promise<'synced'|'skipped'|'failed'>{
   const sync=claim.rows[0];
   try{
     const domain=email.split('@')[1];
+    const blacklist=await findBlacklistMatch(pool,email,domain);
+    if(blacklist){
+      await markTerminal(id,key,'skipped',`Admin blacklist ${blacklist.kind}: ${blacklist.pattern} — ${blacklist.reason}`);
+      return 'skipped';
+    }
     const blocked=await pool.query(`SELECT 1 FROM suppression_list
       WHERE (email IS NOT NULL AND lower(email)=lower($1))
          OR (domain IS NOT NULL AND lower(domain)=lower($2)) LIMIT 1`,[email,domain]);
