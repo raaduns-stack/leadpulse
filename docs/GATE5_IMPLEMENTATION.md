@@ -31,3 +31,14 @@ The earlier Gate 5 baseline observed zero active Listmonk lists and subscribers.
 - No staging/development database and no new persistent database.
 - No source dataset writes.
 - Subscriber workers are registered in PM2 but require a successfully applied migration, configured Listmonk API and source connector before they can sync. Production subscriber counts and worker health must be verified after deployment.
+
+
+## Admin-managed junk blacklists — CTO decision, 2027-01-01
+
+- Separate admin-managed email-prefix and domain pattern tables, with reason, active state, creator and timestamps.
+- Leads Explorer provides one-click blacklist-prefix and blacklist-domain actions on each lead row, plus independent management tables.
+- Prefix patterns apply to the email local part across all domains. Domain and prefix patterns support case-insensitive `*` and `?` wildcards.
+- The `.gov` shortcut matches `company.gov`, `company.gov.uk`, `company.gov.ca` and other country suffix variants, while respecting domain-label boundaries.
+- Creating a rule immediately marks existing matching non-suppressed local leads as `junk`; future local leads are checked before verification/enrichment and before Listmonk sync. External source records are never mutated; remote Listmonk sync skips matching records and stores the blacklist reason.
+- Disabling/deleting a rule does not restore previously junked leads. Suppression status takes precedence and is preserved.
+- Migration: `018_admin_junk_blacklists.sql`. API: `/api/blacklists`. Shared matcher: `src/services/leadBlacklist.ts`.
