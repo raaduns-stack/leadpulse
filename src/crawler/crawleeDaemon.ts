@@ -89,7 +89,7 @@ export function createCrawleeDaemon(options: DaemonOptions) {
       maxRequestsPerMinute: options.maxRequestsPerMinute ?? 120,
       maxRequestRetries: 2,
       requestHandlerTimeoutSecs: 30,
-      respectRobotsTxtFile: true,
+      respectRobotsTxtFile: false,
       keepAlive: true,
       additionalMimeTypes: [
         'application/pdf',
