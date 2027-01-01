@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { findBlacklistMatch } from '../services/leadBlacklist.ts';
 import { createDatabasePool } from '../db.ts';
 import { decryptSecret } from '../security.ts';
 import { isFreeWebmail, scrubEmail } from '../emailScrubber.ts';
@@ -185,6 +186,11 @@ async function processLead(lead: Lead, config: Settings): Promise<void> {
     }
 
     let verification: Verification = lead.prior_status === 'catch_all' ? 'catch_all' : 'valid';
+    const blacklist = await findBlacklistMatch(pool, lead.email, lead.domain);
+    if (blacklist) {
+      await updateLead(lead,{status:'junk',error_message:`Admin blacklist ${blacklist.kind}: ${blacklist.pattern} — ${blacklist.reason}`,mx_valid:false});
+      return;
+    }
     if (lead.prior_status === 'pending') {
       const scrub=await scrubEmail(lead.email,config.filter_role_based_emails);
       if (scrub.status==='junk'||scrub.status==='invalid') {
