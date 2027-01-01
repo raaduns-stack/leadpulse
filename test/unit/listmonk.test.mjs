@@ -77,3 +77,17 @@ test('email suppression uses Listmonk blocklist endpoint', async () => {
     assert.equal(calls[1].method, 'PUT');
   } finally { globalThis.fetch = original; restore(); }
 });
+
+test('subscriber sync adds General and country memberships together', async () => {
+  const original = globalThis.fetch; configure(); const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method ?? 'GET', body: init.body ? JSON.parse(String(init.body)) : null });
+    if (calls.length === 1) return new Response(JSON.stringify({ data: { results: [{ id: 18, email: 'sam@example.org', status: 'enabled', lists: [] }] } }), { status: 200 });
+    return new Response(JSON.stringify({ data: true }), { status: 200 });
+  };
+  try {
+    assert.equal(await upsertListmonkSubscriber({ email: 'sam@example.org', name: 'Sam', listIds: [2, 7], attribs: { country: 'Canada' } }), 18);
+    assert.equal(calls[1].method, 'PATCH');
+    assert.deepEqual(calls[2].body, { ids: [18], action: 'add', target_list_ids: [2, 7], status: 'confirmed' });
+  } finally { globalThis.fetch = original; restore(); }
+});
