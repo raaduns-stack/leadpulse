@@ -106,9 +106,11 @@ async function enqueueRemote(batch:number):Promise<void> {
   if(!settings?.source_db_host || !settings.source_db_name || !settings.source_db_user || !settings.source_db_pass_enc) throw new Error('Remote source connector is not configured');
   const mapping=(settings.source_field_mapping && typeof settings.source_field_mapping==='object')?settings.source_field_mapping as Record<string,string>:{};
   const idColumn=mapping.id || 'id'; const emailColumn=mapping.email;
+  if(settings.source_db_engine!=='mysql' && settings.source_db_engine!=='postgres') throw new Error('Unsupported remote source database engine');
+  if(!/^[A-Za-z_][A-Za-z0-9_$]{0,127}$/.test(String(settings.source_db_table)) || !/^[A-Za-z_][A-Za-z0-9_$]{0,127}$/.test(idColumn)) throw new Error('Invalid remote source table or ID mapping');
   if(!emailColumn) throw new Error('Remote source field mapping must include email');
   const allowed=/^[A-Za-z_][A-Za-z0-9_$]{0,127}$/;
-  const columns:Record<string,string>={id:idColumn,email:emailColumn,company:mapping.company,website:mapping.website,firstname:mapping.firstname,lastname:mapping.lastname,title:mapping.title,industry:mapping.industry,city:mapping.city,company_city:mapping.company_city,country:mapping.country,linkedin:mapping.person_linkedin_url || mapping.linkedin,employees:mapping.employees};
+  const columns:Record<string,string|undefined>={id:idColumn,email:emailColumn,company:mapping.company,website:mapping.website,firstname:mapping.firstname,lastname:mapping.lastname,title:mapping.title,industry:mapping.industry,city:mapping.city,company_city:mapping.company_city,country:mapping.country,linkedin:mapping.person_linkedin_url || mapping.linkedin,employees:mapping.employees};
   for(const [key,col] of Object.entries(columns)) if(col && !allowed.test(col)) throw new Error('Invalid mapped source column: '+key);
   const cursor=(await pool.query(`SELECT last_source_record_id FROM listmonk_source_cursors WHERE source='remote_mariadb'`)).rows[0]?.last_source_record_id ?? '0';
   const quote=(v:string)=>'`'+v+'`';
