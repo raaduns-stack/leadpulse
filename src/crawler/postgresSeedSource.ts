@@ -110,7 +110,7 @@ export function createPostgresSeedSource(pool: Pool, options: { leaseSeconds?: n
       await pool.query(`
         INSERT INTO seed_urls (url, domain, source_client_id, campaign_id, discovery_source, keyword, hop_depth, discovered_from)
         VALUES ${tuples.join(',')}
-        ON CONFLICT (url, hop_depth) DO NOTHING
+        ON CONFLICT (url) DO NOTHING
       `, params);
     },
   };
