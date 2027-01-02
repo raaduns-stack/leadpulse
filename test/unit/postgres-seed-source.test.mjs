@@ -48,12 +48,12 @@ test('spider-discovered external domains are queued as independent normalized ro
   await source.discover({
     url: 'https://root.example/start', hopDepth: 0, sourceClientId: '9223372036854775806',
     campaignId: '7', keyword: 'supplier', discoverySource: 'keyword_fallback',
-  }, ['https://external.example/contact#team', 'https://external.example/contact#team', 'mailto:team@example.test']);
+  }, ['https://external.example/contact#team', 'https://external.example/about', 'https://www.external.example/contact', 'mailto:team@example.test']);
   assert.equal(calls.length, 1);
   assert.match(calls[0].sql, /INSERT INTO seed_urls/);
   assert.match(calls[0].sql, /ON CONFLICT \(url\) DO NOTHING/);
   assert.deepEqual(calls[0].params, [
     'https://external.example/', 'external.example', '9223372036854775806', '7',
-    'keyword_fallback', 'supplier', 1, 'https://root.example/start',
+    'crawl_external', 'supplier', 1, 'https://root.example/start',
   ]);
 });
