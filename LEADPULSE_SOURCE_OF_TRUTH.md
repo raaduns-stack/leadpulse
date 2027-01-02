@@ -53,19 +53,21 @@ Expected local service ports from the specifications include dashboard `3000`, L
 
 
 
-### 5.2 Seed URL uniqueness — CTO decision, 2027-01-02
-- The `seed_urls.url` value is globally unique across the entire table. The exact same URL must never be stored more than once, regardless of hop depth, campaign, source, status, or insertion process.
-- PostgreSQL enforces `UNIQUE (url)`; every seed insertion path uses `ON CONFLICT (url) DO NOTHING`. Application-level pre-checks are not a substitute for the database constraint.
-- Existing duplicate URL rows are consolidated by migration before the global unique constraint is installed. The migration preserves one canonical row per exact URL, preferring an actively leased row, then a completed row, then pending, then dead-letter/failed rows.
+### 5.2 Seed identity and source-specific uniqueness — CTO decision, 2027-01-02
+- **Crawlee-discovered external seeds:** one unique normalized domain per seed. The database must enforce a unique constraint for the Crawlee external-domain seed identity; repeated links to different paths on the same domain must not create additional pending domain seeds.
+- **Serper and explicitly supplied URLs:** exact URLs returned by Serper, including deep document links (PDF/XLS/XLSX/CSV and other supported targets), remain independent crawl targets and must be crawled irrespective of whether a Crawlee domain seed already exists for that hostname. Do not collapse or discard distinct Serper URLs solely because their domains match.
+- The schema and insertion paths must distinguish source-specific seed identity (domain seed versus explicit URL target). A single global `UNIQUE(url)` rule or `UNIQUE(url, hop_depth)` rule is not an adequate substitute for these two identities.
+- Preserve `id` as the row primary key. Use explicit source/type metadata and database-enforced conflict handling so concurrent discovery cannot create duplicate Crawlee domain seeds.
+- Migration must reconcile existing rows without deleting unique Serper URL targets or losing crawl provenance, campaign/source metadata, status, or document deep links.
 
-
-### 5.3 Crawlee seed scheduling and domain isolation — CTO decision, 2027-01-02
-- **Domain-first priority:** For pending seeds belonging to the same hostname/domain, the normalized base-domain URL (root path, e.g. `https://example.com/`) is the preferred first crawl target. Path-level URLs discovered for that same domain are fallback work and are consumed only when the base-domain seed is not available for processing (for example, it is already leased, completed, or otherwise not claimable). A path-level URL must not be selected ahead of an available, claimable base-domain seed for that domain.
-- **Independent external-domain seeds:** When a page reveals a URL on a different domain, record/enqueue that external domain as an independent pending seed. Do not fetch or crawl that external URL as part of the current domain's crawl process. Its own independent seed is scheduled and crawled separately under the same domain-first rule.
-- **Preserve source seeds:** Direct URLs returned by Serper and other explicitly supplied seed URLs remain valid independent seeds and must not be discarded merely because another seed shares their domain. Domain-first scheduling changes processing priority, not seed-ingestion eligibility or seed identity.
-- **Boundary definition:** A crawl process is scoped to the domain of the seed it is processing. Same-domain discovered paths may be recorded as fallback seeds; cross-domain discoveries are recorded as independent seeds and are not followed by the current crawl.
-- **Conflict resolution:** Any older wording or implementation that either (a) prioritizes arbitrary URL paths ahead of an available base-domain seed, or (b) follows external-domain links inside the current domain's crawl, is superseded by this section. External-domain discovery and independent queuing must remain enabled.
-- **Status:** REQUIREMENT APPROVED; implementation and production verification are tracked separately. This documentation decision does not claim that the scheduler or crawler implementation has already been changed.
+### 5.3 Crawlee domain isolation and external discovery — CTO decision, 2027-01-02
+- A Crawlee process is scoped to the specific website/domain of its assigned seed. It may follow internal links within that domain, subject to existing depth, rate-limit, timeout, retry, and SSRF controls.
+- Crawlee must not navigate to or crawl an external domain as part of the current domain's process.
+- When Crawlee discovers an external URL, it records the normalized external domain as a new independent Crawlee domain seed. The external domain is then crawled by a separate seed-processing cycle.
+- Multiple external URLs or paths pointing to the same normalized domain must resolve to the same Crawlee domain seed; only one pending/active domain seed may exist for that domain under this source identity.
+- Serper is a separate discovery source: each returned URL remains crawlable as an explicit URL target, including deep document links not reachable from a website homepage. Serper does not inherit Crawlee's one-domain-per-seed deduplication rule.
+- **Conflict resolution:** This decision supersedes prior wording that applied global `UNIQUE(url)` or `UNIQUE(url, hop_depth)` as the sole seed uniqueness rule, and any wording that permits a Crawlee process to follow external links directly. External-domain discovery and independent queuing remain enabled.
+- **Status:** REQUIREMENT APPROVED; production implementation and verification remain pending.
 
 ## 5. Data, pipeline, and enrichment requirements
 
