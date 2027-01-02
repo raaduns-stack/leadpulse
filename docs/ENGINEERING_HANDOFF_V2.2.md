@@ -11,12 +11,13 @@
 
 ## Crawlee Seed Scheduling & Domain Isolation — CTO Decision (2027-01-02)
 
-Implementation contract (authoritative detail: `LEADPULSE_SOURCE_OF_TRUTH.md`, section 5.3):
+Implementation contract (authoritative detail: `LEADPULSE_SOURCE_OF_TRUTH.md`, sections 5.2–5.3):
 
-1. Prefer a claimable normalized base-domain/root seed over path-level seeds for that same domain.
-2. Consume same-domain discovered path seeds only as fallback when the base-domain seed is unavailable for processing.
-3. Discover external-domain URLs and persist them as independent pending seeds; never follow them inside the current domain's crawl.
-4. Keep independent external-domain seed processing enabled and preserve directly supplied/Serper seed URLs.
-5. Do not interpret domain isolation as dropping external discoveries, nor domain-first priority as suppressing valid URL seeds.
+1. `seed_urls.id` remains the primary key; exact URL values are globally unique across all sources.
+2. Serper exact result URLs and explicitly supplied URLs, including document deep links, remain independently crawlable even when another seed shares their domain.
+3. Crawlee follows only links whose hostname exactly matches the current seed hostname; it never fetches external hostnames in that crawl process.
+4. Crawlee records external discoveries as one normalized root seed per external hostname, with `discovery_source = 'crawl_external'`; repeated paths/parents do not create duplicate domain seeds.
+5. External domain seeds are claimed and crawled independently.
+6. Migration 020 implements the partial unique external-domain invariant without restricting Serper exact-URL targets.
 
-**Status:** Requirement approved by CTO on 2027-01-02. Implementation and production verification remain separate deliverables; this handoff update does not claim them complete.
+**Status:** CTO approved for implementation on 2027-01-02. Implementation and production verification are tracked separately.
