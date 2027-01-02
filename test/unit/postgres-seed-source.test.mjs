@@ -19,6 +19,10 @@ test('PostgreSQL claims carry the exact database lease token', async () => {
   assert.equal(seed.id, '41');
   assert.equal(seed.leaseToken, leaseToken);
   assert.match(calls[2].sql, /queued_at::text AS lease_token/);
+  const domainOrder = calls[2].sql.indexOf('domain ASC');
+  const baseOrder = calls[2].sql.indexOf("CASE WHEN url ~ '^https?://[^/?#]+/?([?#].*)?$' THEN 0 ELSE 1 END");
+  const depthOrder = calls[2].sql.indexOf('hop_depth ASC');
+  assert.ok(domainOrder >= 0 && baseOrder > domainOrder && depthOrder > baseOrder);
 });
 
 test('complete and fail are fenced by lease token and unexpired lease', async () => {
@@ -37,7 +41,7 @@ test('complete and fail are fenced by lease token and unexpired lease', async ()
   assert.equal(calls[1].params[2], leaseToken);
 });
 
-test('spider-discovered external URLs are persisted with inherited provenance and hop depth', async () => {
+test('spider-discovered external domains are queued as independent normalized root seeds', async () => {
   const calls = [];
   const pool = { query: async (sql, params) => { calls.push({ sql: String(sql), params }); return { rowCount: 1, rows: [] }; } };
   const source = createPostgresSeedSource(pool);
@@ -49,7 +53,7 @@ test('spider-discovered external URLs are persisted with inherited provenance an
   assert.match(calls[0].sql, /INSERT INTO seed_urls/);
   assert.match(calls[0].sql, /ON CONFLICT \(url\) DO NOTHING/);
   assert.deepEqual(calls[0].params, [
-    'https://external.example/contact', 'external.example', '9223372036854775806', '7',
+    'https://external.example/', 'external.example', '9223372036854775806', '7',
     'keyword_fallback', 'supplier', 1, 'https://root.example/start',
   ]);
 });
