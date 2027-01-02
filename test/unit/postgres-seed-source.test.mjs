@@ -51,7 +51,7 @@ test('spider-discovered external domains are queued as independent normalized ro
   }, ['https://external.example/contact#team', 'https://external.example/about', 'https://www.external.example/contact', 'mailto:team@example.test']);
   assert.equal(calls.length, 1);
   assert.match(calls[0].sql, /INSERT INTO seed_urls/);
-  assert.match(calls[0].sql, /ON CONFLICT \(url\) DO NOTHING/);
+  assert.match(calls[0].sql, /ON CONFLICT DO NOTHING/);
   assert.deepEqual(calls[0].params, [
     'https://external.example/', 'external.example', '9223372036854775806', '7',
     'crawl_external', 'supplier', 1, 'https://root.example/start',
