@@ -92,8 +92,13 @@ export function createPostgresSeedSource(pool: Pool, options: { leaseSeconds?: n
         try {
           const target = new URL(value);
           if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password) continue;
+          // External discoveries become one independent root seed per normalized domain.
+          target.hostname = target.hostname.toLowerCase().replace(/^www\./, '');
+          target.pathname = '/';
+          target.search = '';
           target.hash = '';
-          unique.set(target.toString(), { url: target.toString(), domain: target.hostname.toLowerCase() });
+          const url = target.toString();
+          unique.set(target.hostname, { url, domain: target.hostname });
         } catch {
           // Invalid discovered URLs are ignored.
         }
@@ -104,13 +109,13 @@ export function createPostgresSeedSource(pool: Pool, options: { leaseSeconds?: n
       const tuples = entries.map((entry, index) => {
         const offset = index * 8;
         params.push(entry.url, entry.domain, parent.sourceClientId ?? null, parent.campaignId ?? null,
-          parent.discoverySource ?? 'record_queue', parent.keyword ?? null, parent.hopDepth + 1, parent.url);
+          'crawl_external', parent.keyword ?? null, parent.hopDepth + 1, parent.url);
         return `($${offset + 1},$${offset + 2},$${offset + 3},$${offset + 4},$${offset + 5},$${offset + 6},$${offset + 7},$${offset + 8})`;
       });
       await pool.query(`
         INSERT INTO seed_urls (url, domain, source_client_id, campaign_id, discovery_source, keyword, hop_depth, discovered_from)
         VALUES ${tuples.join(',')}
-        ON CONFLICT (url) DO NOTHING
+        ON CONFLICT DO NOTHING
       `, params);
     },
   };
