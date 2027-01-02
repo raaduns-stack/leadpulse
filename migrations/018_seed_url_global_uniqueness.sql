@@ -29,4 +29,3 @@ ALTER TABLE seed_urls DROP CONSTRAINT IF EXISTS uq_seed_urls_url_hop;
 ALTER TABLE seed_urls DROP CONSTRAINT IF EXISTS seed_urls_url_hop_key;
 ALTER TABLE seed_urls ADD CONSTRAINT uq_seed_urls_url UNIQUE (url);
 
-COMMIT;
