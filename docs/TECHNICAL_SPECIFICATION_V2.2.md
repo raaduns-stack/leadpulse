@@ -19,6 +19,6 @@
 - `seed_urls.id` remains the primary key; `url` is globally unique across all sources.
 - Crawlee queues exactly one normalized root seed per external hostname using `discovery_source = 'crawl_external'`. Repeated links/paths/parents for that normalized domain do not create additional Crawlee seeds; `discovered_from` retains the referring page.
 - A Crawlee process follows only links whose hostname exactly matches its seed hostname. External hostnames, including sibling subdomains, are not fetched in that process; each external root seed is processed independently.
-- Distinct exact Serper result URLs and other explicitly supplied URLs remain independently crawlable, including document deep links, even when their domain already has a Crawlee external seed. They are governed by `UNIQUE(url)`, not the partial unique index on `crawl_external.domain`.
-- Migration 020 and its tests implement the external-domain uniqueness rule. Conflicting older notes are superseded by this contract.
+- Distinct exact Serper result URLs and other explicitly supplied URLs remain independently crawlable, including document deep links, even when their domain already has a Crawlee external seed. Serper results use `discovery_source = 'serper_result'` and enqueue the exact returned URL only (no additional root URL). They are governed by `UNIQUE(url)`, not the partial unique index on `crawl_external.domain`.
+- Migration 020 and its tests implement external-domain uniqueness; migration 021 identifies Serper exact-URL targets and preserves their deep links. Conflicting older notes are superseded by this contract.
 - **Status:** CTO-approved for implementation (2027-01-02).
