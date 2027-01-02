@@ -29,7 +29,7 @@ WITH legacy AS (
 )
 DELETE FROM seed_urls crawl USING legacy l, seed_urls explicit
  WHERE crawl.id = l.id AND explicit.url = l.root_url
-   AND explicit.id <> crawl.id AND explicit.hop_depth = 0;
+   AND explicit.id <> crawl.id AND explicit.discovery_source <> 'crawl_external';
 
 UPDATE seed_urls
    SET domain = lower(regexp_replace(domain, '^www[.]', '')),
