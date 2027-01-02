@@ -66,13 +66,14 @@ async function suppressed(email: string, domain: string): Promise<boolean> {
 
 async function reacherVerify(endpoint: string, email: string, timeout: number): Promise<'valid'|'catch_all'|'invalid'|'unknown'> {
   const response = await fetch(endpoint, { method:'POST', headers:{'content-type':'application/json'},
-    body:JSON.stringify({to_email:email}), signal:AbortSignal.timeout(timeout*1000), redirect:'error' });
+    body:JSON.stringify({to_email:email,from_email:'postmaster@leadspulse.uk',hello_name:'leadspulse.uk'}), signal:AbortSignal.timeout(timeout*1000), redirect:'error' });
   if (!response.ok) throw new Error(`Reacher HTTP ${response.status}`);
   const data = await response.json() as Record<string, unknown>;
   const result = String(data.is_reachable ?? data.status ?? '').toLowerCase();
   if (result === 'safe' || result === 'valid' || result === 'true') return 'valid';
   if (result === 'risky' || result === 'accept_all' || result === 'catch_all') return 'catch_all';
-  if (result === 'invalid' || result === 'false' || result === 'unsafe') return 'invalid';
+  // Reacher's negative SMTP verdict is advisory only. Some hosted mail systems accept RCPT TO while suppressing recipient enumeration; never invalidate a lead from this signal alone. Downstream delivery/bounce feedback remains authoritative.
+  if (result === 'invalid' || result === 'false' || result === 'unsafe') return 'unknown';
   return 'unknown';
 }
 
