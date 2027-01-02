@@ -31,7 +31,11 @@ export function createPostgresSeedSource(pool: Pool, options: { leaseSeconds?: n
           WITH picked AS (
             SELECT id FROM seed_urls
              WHERE status = 'pending' AND (queued_at IS NULL OR queued_at <= NOW())
-             ORDER BY hop_depth ASC, id ASC
+             ORDER BY
+               domain ASC,
+               CASE WHEN url ~ '^https?://[^/?#]+/?([?#].*)?$' THEN 0 ELSE 1 END ASC,
+               hop_depth ASC,
+               id ASC
              FOR UPDATE SKIP LOCKED
              LIMIT $1
           )
@@ -92,8 +96,14 @@ export function createPostgresSeedSource(pool: Pool, options: { leaseSeconds?: n
         try {
           const target = new URL(value);
           if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password) continue;
+          // External discoveries become independent domain-root seeds. The current
+          // crawl never fetches them; the scheduler claims each root separately.
+          target.hostname = target.hostname.toLowerCase().replace(/^www\./, '');
+          target.pathname = '/';
+          target.search = '';
           target.hash = '';
-          unique.set(target.toString(), { url: target.toString(), domain: target.hostname.toLowerCase() });
+          const url = target.toString();
+          unique.set(url, { url, domain: target.hostname });
         } catch {
           // Invalid discovered URLs are ignored.
         }
