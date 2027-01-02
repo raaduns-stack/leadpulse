@@ -31,6 +31,9 @@ services:
     image: reacherhq/backend:latest
     container_name: leadpulse-reacher
     restart: unless-stopped
+    environment:
+      - RCH__HELLO_NAME=leadspulse.uk
+      - RCH__FROM_EMAIL=postmaster@leadspulse.uk
     ports:
       - "127.0.0.1:8085:8080"
     networks: [leadpulse_enrichment]
