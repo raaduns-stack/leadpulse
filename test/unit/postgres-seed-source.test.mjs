@@ -19,8 +19,8 @@ test('PostgreSQL claims carry the exact database lease token', async () => {
   assert.equal(seed.id, '41');
   assert.equal(seed.leaseToken, leaseToken);
   assert.match(calls[2].sql, /queued_at::text AS lease_token/);
-  assert.match(calls[2].sql, /CASE WHEN url ~ '\\^https\\?:\\/\\/\\[\\^\\/\\?#\\]\\+\\/\\?\\(\\[\\?#\\]\\.\\*\\)\\?\\$' THEN 0 ELSE 1 END/);
-  assert.match(calls[2].sql, /domain ASC,\\s*hop_depth ASC,\\s*id ASC/);
+  assert.ok(calls[2].sql.includes("CASE WHEN url ~ '^https?://[^/?#]+/?([?#].*)?$' THEN 0 ELSE 1 END"));
+  assert.ok(calls[2].sql.includes('domain ASC,\n               hop_depth ASC,\n               id ASC'));
 });
 
 test('complete and fail are fenced by lease token and unexpired lease', async () => {
