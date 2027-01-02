@@ -11,7 +11,7 @@ export interface CrawlSeed {
   sourceClientId?: string | number;
   campaignId?: string | number;
   keyword?: string;
-  discoverySource?: 'record_queue' | 'keyword_fallback' | 'bulk_fallback';
+  discoverySource?: 'record_queue' | 'keyword_fallback' | 'bulk_fallback' | 'crawl_external' | 'serper_result';
   discoveredFrom?: string;
 }
 
@@ -125,8 +125,8 @@ export function createCrawleeDaemon(options: DaemonOptions) {
         const sourceClientId = idValue(request.userData.sourceClientId);
         const campaignId = idValue(request.userData.campaignId);
         const keyword = typeof request.userData.keyword === 'string' ? request.userData.keyword : undefined;
-        const discoverySource = request.userData.discoverySource === 'keyword_fallback' || request.userData.discoverySource === 'bulk_fallback'
-          ? request.userData.discoverySource
+        const discoverySource = ['keyword_fallback', 'bulk_fallback', 'crawl_external', 'serper_result'].includes(String(request.userData.discoverySource))
+          ? request.userData.discoverySource as CrawlSeed['discoverySource']
           : 'record_queue';
         const seedKey = String(request.userData.seedKey ?? '');
         const seed = seedByKey.get(seedKey);
