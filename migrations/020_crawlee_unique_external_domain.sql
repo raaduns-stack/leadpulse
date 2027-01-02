@@ -23,7 +23,7 @@ DELETE FROM seed_urls s USING candidates c
 
 -- Preserve any existing explicit seed that already represents the normalized root URL.
 WITH legacy AS (
-  SELECT id, regexp_replace(url, '^(https?://)(www[.])?([^/:?#]+).*$','\\1\\3/') AS root_url
+  SELECT id, regexp_replace(url, '^(https?://)(www[.])?([^/:?#]+).*$','\1\3/') AS root_url
     FROM seed_urls
    WHERE hop_depth > 0 AND discovered_from IS NOT NULL
 )
@@ -33,7 +33,7 @@ DELETE FROM seed_urls crawl USING legacy l, seed_urls explicit
 
 UPDATE seed_urls
    SET domain = lower(regexp_replace(domain, '^www[.]', '')),
-       url = regexp_replace(url, '^(https?://)(www[.])?([^/:?#]+).*$','\\1\\3/'),
+       url = regexp_replace(url, '^(https?://)(www[.])?([^/:?#]+).*$','\1\3/'),
        discovery_source = 'crawl_external'
  WHERE hop_depth > 0 AND discovered_from IS NOT NULL;
 
