@@ -158,7 +158,8 @@ export function createCrawleeDaemon(options: DaemonOptions) {
             strategy: 'same-domain',
             transformRequestFunction: (requestOptions) => {
               const target = new URL(requestOptions.url);
-              if (isUnsupportedAsset(target.pathname)) return null;
+              // Enforce the exact seeded hostname, not Crawlee's broader registrable-domain boundary.
+              if (target.hostname.toLowerCase() !== host || isUnsupportedAsset(target.pathname)) return null;
               requestOptions.userData = { ...request.userData, ...requestOptions.userData, hopDepth: hopDepth + 1, isSeed: false };
               return requestOptions;
             },
