@@ -37,19 +37,19 @@ test('complete and fail are fenced by lease token and unexpired lease', async ()
   assert.equal(calls[1].params[2], leaseToken);
 });
 
-test('spider-discovered external URLs are persisted with inherited provenance and hop depth', async () => {
+test('spider-discovered external domains are queued once as normalized root seeds', async () => {
   const calls = [];
   const pool = { query: async (sql, params) => { calls.push({ sql: String(sql), params }); return { rowCount: 1, rows: [] }; } };
   const source = createPostgresSeedSource(pool);
   await source.discover({
     url: 'https://root.example/start', hopDepth: 0, sourceClientId: '9223372036854775806',
     campaignId: '7', keyword: 'supplier', discoverySource: 'keyword_fallback',
-  }, ['https://external.example/contact#team', 'https://external.example/contact#team', 'mailto:team@example.test']);
+  }, ['https://external.example/contact#team', 'https://external.example/about', 'https://www.external.example/contact', 'mailto:team@example.test']);
   assert.equal(calls.length, 1);
   assert.match(calls[0].sql, /INSERT INTO seed_urls/);
   assert.match(calls[0].sql, /ON CONFLICT \(url\) DO NOTHING/);
   assert.deepEqual(calls[0].params, [
-    'https://external.example/contact', 'external.example', '9223372036854775806', '7',
-    'keyword_fallback', 'supplier', 1, 'https://root.example/start',
+    'https://external.example/', 'external.example', '9223372036854775806', '7',
+    'crawl_external', 'supplier', 1, 'https://root.example/start',
   ]);
 });
