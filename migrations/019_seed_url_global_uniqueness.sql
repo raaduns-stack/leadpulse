@@ -1,6 +1,5 @@
 -- CTO decision 2027-01-02: a seed URL may exist only once, independent of hop depth or source.
 -- Keep one canonical row per exact URL before installing the global unique constraint.
-BEGIN;
 
 WITH ranked AS (
   SELECT id,
@@ -28,4 +27,3 @@ DELETE FROM seed_urls AS seed
 ALTER TABLE seed_urls DROP CONSTRAINT IF EXISTS uq_seed_urls_url_hop;
 ALTER TABLE seed_urls DROP CONSTRAINT IF EXISTS seed_urls_url_hop_key;
 ALTER TABLE seed_urls ADD CONSTRAINT uq_seed_urls_url UNIQUE (url);
-
