@@ -19,7 +19,8 @@
 The following requirements supplement the pipeline summary and are governed by section 5.3 of `LEADPULSE_SOURCE_OF_TRUTH.md`:
 
 - Schedule a normalized base-domain/root URL before path-level seed URLs for the same domain. Only use same-domain path URLs as fallback when the base-domain seed is not available for processing.
-- When a crawl discovers another domain, persist it as an independent pending seed. Do not follow or crawl that external domain within the current domain's crawl process.
-- Continue discovering and independently queuing external domains. Direct Serper URLs and other explicitly supplied seeds remain eligible independent seeds; do not deduplicate them away solely because their domain already has a seed.
-- This is a scheduling and crawl-boundary requirement, not permission to suppress external-domain discovery. Older conflicting descriptions are superseded by the requirements above.
-- **Status:** Requirement approved; implementation and production verification are not implied by this specification update.
+- Crawlee discovers external links but queues exactly one normalized root seed per external domain (`discovery_source = 'crawl_external'`); repeated paths and links to that domain do not create additional domain seeds. `discovered_from` retains the referring page.
+- A Crawlee process follows only same-domain links. External domains are never fetched in the current process; each queued domain root is claimed and crawled independently.
+- Exact Serper result URLs (including direct document deep links) and other explicit URL seeds remain independent targets, even when their domain already has a Crawlee seed. Global exact-URL uniqueness applies to all rows; normalized-domain uniqueness applies only to `crawl_external` rows.
+- `seed_urls.id` remains the primary key. Conflicting older descriptions are superseded by this contract.
+- **Status:** CTO-approved for implementation (2027-01-02); see migration 020 and associated tests for implementation evidence.
