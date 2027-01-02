@@ -51,6 +51,13 @@ Expected local service ports from the specifications include dashboard `3000`, L
 - This is a strict, global requirement for every crawler implementation, worker, browser fallback, and future crawling adapter. No per-crawler opt-in, configuration toggle, or default may re-enable robots enforcement.
 - This requirement changes robots-policy handling only. Existing SSRF/destination validation, redirect validation, request timeouts, bounded concurrency, per-domain rate limits/backoff, retry limits, and other security controls remain mandatory.
 
+
+
+### 5.2 Seed URL uniqueness — CTO decision, 2027-01-02
+- The `seed_urls.url` value is globally unique across the entire table. The exact same URL must never be stored more than once, regardless of hop depth, campaign, source, status, or insertion process.
+- PostgreSQL enforces `UNIQUE (url)`; every seed insertion path uses `ON CONFLICT (url) DO NOTHING`. Application-level pre-checks are not a substitute for the database constraint.
+- Existing duplicate URL rows are consolidated by migration before the global unique constraint is installed. The migration preserves one canonical row per exact URL, preferring an actively leased row, then a completed row, then pending, then dead-letter/failed rows.
+
 ## 5. Data, pipeline, and enrichment requirements
 
 - **Primary discovery source:** Read-only connector to `trustedg_alpha-marketing-saas.clients` (~3.18M rows). Never mutate the source dataset or its schema. Track consumption, leases, and retries in LeadPulse-owned storage (`client_record_claims`).

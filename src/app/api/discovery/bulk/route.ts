@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
       const result = await client.query(
         `INSERT INTO seed_urls (url, domain, discovery_source, hop_depth, status)
          VALUES ($1, $2, 'bulk_fallback', 0, 'pending')
-         ON CONFLICT (url, hop_depth) DO NOTHING RETURNING id`,
+         ON CONFLICT (url) DO NOTHING RETURNING id`,
         [seed.url, seed.domain],
       );
       inserted += result.rowCount ?? 0;

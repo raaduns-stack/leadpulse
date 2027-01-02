@@ -30,7 +30,7 @@ async function main() {
       const internal = await client.query(`INSERT INTO clients (source_client_id,company,website,email,firstname,lastname,title,industry,city,company_city,country,linkedin,employees,crawl_status,enrichment_status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'pending','pending') ON CONFLICT (source_client_id) WHERE source_client_id IS NOT NULL DO NOTHING RETURNING id`, [r.source_client_id,r.company,r.website,r.email,r.firstname,r.lastname,r.title,r.industry,r.city,r.company_city,r.country,r.linkedin,r.employees]);
       if (!internal.rowCount) continue;
       if (!site) { noWebsite++; continue; }
-      const seed = await client.query(`INSERT INTO seed_urls (url,domain,source_client_id,discovery_source,hop_depth,status) VALUES ($1,$2,$3,'record_queue',0,'pending') ON CONFLICT (url,hop_depth) DO NOTHING RETURNING id`, [site.url,site.domain,r.source_client_id]);
+      const seed = await client.query(`INSERT INTO seed_urls (url,domain,source_client_id,discovery_source,hop_depth,status) VALUES ($1,$2,$3,'record_queue',0,'pending') ON CONFLICT (url) DO NOTHING RETURNING id`, [site.url,site.domain,r.source_client_id]);
       if (seed.rowCount) created++; else existingSeed++;
     }
     await client.query('COMMIT');

@@ -133,7 +133,7 @@ async function suppressionMatch(pool: Pool, record: RecordValues): Promise<boole
 async function enqueue(pool: Pool, target: { url: string; domain: string }, values: { source: string; sourceClientId?: string; campaignId?: number; keyword?: string; discoveredFrom?: string; hopDepth?: number }): Promise<boolean> {
   const r = await pool.query(
     `INSERT INTO seed_urls (url,domain,source_client_id,campaign_id,discovery_source,keyword,hop_depth,discovered_from,status)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pending') ON CONFLICT (url,hop_depth) DO NOTHING RETURNING id`,
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pending') ON CONFLICT (url) DO NOTHING RETURNING id`,
     [target.url,target.domain,values.sourceClientId ?? null,values.campaignId ?? null,values.source,values.keyword ?? null,values.hopDepth ?? 0,values.discoveredFrom ?? null]);
   return (r.rowCount ?? 0) > 0;
 }
