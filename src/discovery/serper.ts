@@ -188,9 +188,7 @@ export async function runRecordDiscovery(pool: Pool, ids: string[], workerId: st
       if(response.status<200||response.status>=300){await pool.query("UPDATE client_record_claims SET status='unclaimed',leased_by=NULL,lease_expires_at=NULL,last_error=$3,updated_at=NOW() WHERE client_record_id=$1 AND status='leased' AND leased_by=$2",[id,workerId,`Serper HTTP ${response.status}`]);throw new Error(`Serper request failed with HTTP ${response.status}`);}
       for (const link of response.results) {
         const exact=exactUrl(link); if (!exact) continue;
-        if (await enqueue(pool,exact,{source:'record_queue',sourceClientId:id,discoveredFrom:query,hopDepth:Number(rule.seed_hop_depth)})) { seeds++; recordSeeds++; }
-        const root=normalizeWebsite(exact.url);
-        if (root && await enqueue(pool,root,{source:'record_queue',sourceClientId:id,discoveredFrom:query,hopDepth:Number(rule.seed_hop_depth)})) { seeds++; recordSeeds++; }
+        if (await enqueue(pool,exact,{source:'serper_result',sourceClientId:id,discoveredFrom:query,hopDepth:Number(rule.seed_hop_depth)})) { seeds++; recordSeeds++; }
       }
       if (rule.stop_on_match && response.results.length) break;
     }
@@ -212,7 +210,7 @@ export async function runKeywordCampaign(pool: Pool, campaignId: number): Promis
   if ([429,402,403].includes(result.status)) { await pauseSerper(pool,`Serper provider returned HTTP ${result.status}`); return {requests:1,seeds:0,paused:true}; }
   if(result.status<200||result.status>=300)throw new Error(`Serper request failed with HTTP ${result.status}`);
   let seeds=0;
-  for (const link of result.results) { const exact=exactUrl(link); if (!exact) continue; if (await enqueue(pool,exact,{source:'keyword_fallback',campaignId:Number(campaign.id),keyword:String(campaign.keyword)})) seeds++; const root=normalizeWebsite(exact.url); if(root && await enqueue(pool,root,{source:'keyword_fallback',campaignId:Number(campaign.id),keyword:String(campaign.keyword)})) seeds++; }
+  for (const link of result.results) { const exact=exactUrl(link); if (!exact) continue; if (await enqueue(pool,exact,{source:'serper_result',campaignId:Number(campaign.id),keyword:String(campaign.keyword)})) seeds++; }
   await pool.query('UPDATE keyword_campaigns SET last_run_at=NOW(),urls_discovered=urls_discovered+$2 WHERE id=$1',[campaignId,seeds]);
   return {requests:1,seeds,paused:false};
 }

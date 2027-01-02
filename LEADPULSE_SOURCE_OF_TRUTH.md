@@ -55,17 +55,17 @@ Expected local service ports from the specifications include dashboard `3000`, L
 
 ### 5.2 Seed URL uniqueness — CTO decision, 2027-01-02
 - `seed_urls.id` remains the primary key. The exact `url` value is globally unique across all rows, regardless of hop depth, campaign, source, or status.
-- Serper result URLs and explicitly supplied URLs, including document deep links, remain independent crawl targets when their exact URL differs, even if another seed shares the domain.
+- Serper result URLs and explicitly supplied URLs, including document deep links, remain independent crawl targets when their exact URL differs, even if another seed shares the domain. Serper rows use `discovery_source = 'serper_result'` and preserve the exact returned URL only; do not add a normalized root URL as a second Serper seed.
 - Crawlee-discovered external seeds have an additional partial unique index on normalized `domain`, applying only to rows where `discovery_source = 'crawl_external'`.
-- Migration 019 enforces global exact-URL uniqueness. Migration 020 consolidates legacy Crawlee external discoveries and installs normalized-domain uniqueness.
+- Migration 019 enforces global exact-URL uniqueness. Migration 020 consolidates legacy Crawlee external discoveries and installs normalized-domain uniqueness. Migration 021 separates Serper exact-URL targets from domain seeds without reclassifying primary record website seeds.
 
 ### 5.3 Crawlee seed scheduling and domain isolation — CTO decision, 2027-01-02
 - **One Crawlee-discovered seed per domain:** When a Crawlee page reveals one or more links to a different hostname, persist exactly one normalized root URL for that external hostname. Repeated links to different paths, from different parent pages, campaigns, or discovery paths must not create additional `crawl_external` seed rows for that normalized domain. Store the referring page in `discovered_from`.
-- **Preserve Serper and explicit URL targets:** Every distinct exact URL returned by Serper or explicitly supplied remains independently eligible for crawling, including direct PDF/XLS/XLSX/CSV deep links. These rows are subject to global `UNIQUE(url)` only, not the Crawlee external-domain unique index.
+- **Preserve Serper and explicit URL targets:** Every distinct exact URL returned by Serper or explicitly supplied remains independently eligible for crawling, including direct PDF/XLS/XLSX/CSV deep links. Serper results use `discovery_source = 'serper_result'`; enqueue the exact result URL only, never an additional normalized root. These rows are subject to global `UNIQUE(url)` only, not the Crawlee external-domain unique index.
 - **Strict crawl boundary:** A Crawlee process follows only links whose hostname exactly matches the hostname of its seed. It must not fetch links to a different hostname, including sibling subdomains, within the current process. It records the external hostname as one independent root seed; that seed is claimed and crawled separately.
 - **Seed identity:** `seed_urls.id` is the primary key. Global exact-URL uniqueness applies to all rows; normalized-domain uniqueness applies only to `discovery_source = 'crawl_external'`.
 - **Conflict resolution:** This section supersedes older wording that allowed multiple Crawlee-discovered URL paths per external domain or allowed a current crawl to follow external links. External-domain discovery remains enabled; Serper deep links remain preserved.
-- **Status:** CTO APPROVED FOR IMPLEMENTATION (2027-01-02). Migration, crawler implementation, regression tests, and production verification are tracked against this contract.
+- **Status:** CTO APPROVED (2027-01-02). Migrations 020–021, crawler implementation, regression tests, and production verification are tracked against this contract.
 
 ## 5. Data, pipeline, and enrichment requirements
 
