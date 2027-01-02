@@ -8,7 +8,7 @@
 **Shared cookie scope:** `.leadspulse.uk`  
 **Production host:** 169.58.178.201 (Ubuntu 22.04.5 LTS, FASTPANEL; v2.2 spec notes Ubuntu 24.04 LTS as non-binding upstream assumption)  
 **Last baseline audit:** 2026-12-28  
-**Last source-of-truth reconciliation:** 2026-12-29
+**Last source-of-truth reconciliation:** 2027-01-02
 
 ## 1. Authority and precedence
 
@@ -30,7 +30,7 @@ LeadPulse (internal crawler engine codename: **CrawlForge**) is a self-hosted, c
 The public entry point uses subdomain routing on the CTO-approved domain `leadspulse.uk`:
 
 - `https://leadspulse.uk/` — branded landing page and LeadPulse main dashboard (discovery, operations, leads, and settings).
-- `https://campaigns.leadspulse.uk/` — campaign centre (Listmonk-based campaign UI), protected via Nginx `auth_request` and shared `HttpOnly`, `Secure` session cookie scoped to `Domain=.leadspulse.uk`.
+- `https://campaign.leadspulse.uk/` — campaign centre (Listmonk-based campaign UI), protected via Nginx `auth_request` and shared `HttpOnly`, `Secure` session cookie scoped to `Domain=.leadspulse.uk`.
 
 Earlier subdomain placeholders (`leads.yourdomain.com`, `campaigns.yourdomain.com`, `*.yourdomain.com`, `Domain=.yourdomain.com`) and the earlier `/campaigns` path-prefix draft are **superseded** by this routing contract.
 
@@ -39,7 +39,7 @@ Earlier subdomain placeholders (`leads.yourdomain.com`, `campaigns.yourdomain.co
 - `/opt/leadpulse` — discovery pipeline, workers, PostgreSQL application integration, and Next.js dashboard.
 - `/opt/campaign-engine` — Listmonk runtime/Compose stack (no database container), campaign custom theme, sender relay, and reply poller.
 - `/opt/leadpulse/searxng` (or the exact specification-approved location) — SearXNG configuration (`settings.yml`) and enrichment sidecar integration.
-- Nginx — sole public web entry point; route `leadspulse.uk` and `campaigns.leadspulse.uk` (with `auth_request`) to loopback services.
+- Nginx — sole public web entry point; route `leadspulse.uk` and `campaign.leadspulse.uk` (with `auth_request`) to loopback services.
 - PM2 — manage Node.js dashboard/workers/relay processes as defined by the implementation and verified process configuration.
 - Docker Compose — manage Listmonk and specified sidecars. Under the CTO-approved database topology (one application database on the single PostgreSQL 17 instance, with Listmonk isolated in its own schema and no sidecar container), Compose must **not** provision a separate PostgreSQL database container or persistent database volume.
 
@@ -67,6 +67,7 @@ Expected local service ports from the specifications include dashboard `3000`, L
 - **Enrichment (SearXNG + smolagents):** Self-hosted FastAPI + `smolagents` microservice (`127.0.0.1:8090/enrich`) over local SearXNG JSON (`127.0.0.1:8080/search`), with zero per-lead SaaS fees.
   - Domain-level deduplication for company profiles and free-webmail bypass.
   - Exact-email lookup first before any disambiguated fallback.
+  - Both `valid` and `catch_all` verified leads are eligible for enrichment. Catch-all classification must remain `catch_all` after enrichment; enrichment must not promote it to `valid`.
   - Dynamic admin-controlled parameters in `system_settings` (no hardcoded ceilings): `enrichment_concurrency`, `enrichment_min_delay_seconds`, `enrichment_max_jitter_seconds`, `enrichment_daily_request_cap` (`0` = unlimited admin override), `enrichment_searxng_engines`, `enrichment_retry_limit`, and `enrichment_timeout_seconds`.
   - Configurable LLM synthesis (local Ollama default, e.g., `qwen2.5:7b`, with optional low-cost providers such as `gemini_flash_lite` or `gpt_4o_mini`).
   - Automated `settings.yml` sync & soft reload via `execFile` (no shell interpolation), with `NO_PROXY=127.0.0.1,localhost,searxng,postgres` (plus `reacher` where applicable) so `httpx.AsyncClient(..., trust_env=True)` keeps local traffic unproxied.
@@ -98,6 +99,16 @@ Expected local service ports from the specifications include dashboard `3000`, L
 - Docker Engine 29.1.3 is installed; audit found zero containers and zero Docker volumes.
 - `/opt/leadpulse` contains only `.git`, `README.md`, `LEADPULSE_SOURCE_OF_TRUTH.md`, and `AGENT_INSTRUCTIONS.md`. `/opt/campaign-engine` is absent.
 - `pm2 list` returned no managed applications.
+
+### 8.1 Verified production runtime snapshot — 2027-01-02
+This snapshot supersedes the 2026-12-28 observations above where they differ; it records observed runtime, not a change to the approved architecture.
+- Host: Ubuntu 22.04.5 LTS, 4 vCPU, approximately 8 GiB RAM; approximately 61 GiB free on `/` at the latest measurement.
+- Active release pointer at audit completion: `/opt/leadpulse/current` → `/opt/leadpulse/releases/40ae398a571cad4d1eb20f77cb66a707bbb52045`.
+- PM2: `web-dashboard`, `sender-relay`, `reply-poller`, `crawlee-daemon`, `enrich-worker`, `listmonk-local-sync`, and `listmonk-remote-sync` observed online after deployment rollback/recovery.
+- Docker: Listmonk, SearXNG, smolagents enrichment, and Reacher containers observed running; their application ports remain loopback/private.
+- PostgreSQL 17.12: one application database `leadpulse_uk`; schemas `public` and `listmonk` observed. `postgres` is the PostgreSQL system database, not a second LeadPulse application database.
+- HTTP: main portal and `/api/health` returned 200. Direct-origin campaign routing returned 200, while the Cloudflare-fronted campaign hostname returned 404. Staging origin returned 502 because its configured upstream `127.0.0.1:8899` had no listening service. Do not change DNS, FASTPANEL/Nginx, or create a staging database without the required access/CTO decision.
+- The production database migration ledger records `018_admin_junk_blacklists.sql`; the new global seed-URL uniqueness migration was not applied during this audit.
 - FASTPANEL, Nginx, Apache, PHP-FPM, Exim, Dovecot, ProFTPD, PostgreSQL, MySQL, Fail2ban, and existing unrelated hosted sites/mail services are protected infrastructure.
 
 ## 9. Resolved decisions, reconciled drift, and remaining engineering gates
@@ -119,9 +130,10 @@ Expected local service ports from the specifications include dashboard `3000`, L
 - The external source remains read-only. Source field mapping is read from the configured connector.
 - Deployment must apply migration 017 and register both PM2 processes. Production activation is subject to the existing CI and release health-check workflow.
 
-### 9.1 Database topology — CTO decision, 2026-12-29
-- **Two logical databases on the single PostgreSQL 17 instance:** `leadpulse_uk` (application DB, `DATABASE_URL` canonical) and `listmonk` (campaign DB, `CAMPAIGN_DATABASE_URL`), with restricted/least-privilege roles and **no** separate `listmonk-db` PostgreSQL 16 container or `listmonk_pgdata` volume. Remote campaign databases are not part of the single-VPS MVP runtime contract.
-- **Gate:** Provision/verify the `listmonk` logical database and least-privilege role grants before enabling Listmonk migrations.
+### 9.1 Database topology — latest CTO decision
+- **One persistent application database:** `leadpulse_uk` on the existing PostgreSQL 17 instance. LeadPulse tables remain in `public`; Listmonk tables use the isolated `listmonk` schema and a least-privilege role in the same database.
+- `DATABASE_URL` is the canonical application connection. No `listmonk` logical database, second PostgreSQL instance, Listmonk database container/volume, remote campaign database, or persistent staging/development database may be provisioned.
+- The remote source connector is read-only and remains external; its records are synchronised into the single production application database through the approved workers.
 
 ### 9.2 Source database engine
 - Verify the external read-only source connector (`trustedg_alpha-marketing-saas.clients`) and introspect columns via panel settings before enabling discovery; do not infer its engine from local MySQL.
@@ -142,7 +154,7 @@ Expected local service ports from the specifications include dashboard `3000`, L
 ### 9.5 Other mandatory engineering gates
 - Single-VPS MVP only (no multi-node/subdomain wiring).
 - Sender-relay transactional & concurrency review before production use.
-- Validate `campaigns.leadspulse.uk` `auth_request` and Listmonk session/cookie behavior before declaring the portal route complete.
+- Validate `campaign.leadspulse.uk` `auth_request` and Listmonk session/cookie behavior before declaring the portal route complete.
 - CI integration tests may only use an ephemeral runner-scoped PostgreSQL service (`leadpulse_ci`).
 - No database provisioning, migration, container startup, PM2 creation, or production deployment is authorized by documentation updates alone.
 

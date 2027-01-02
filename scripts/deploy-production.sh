@@ -139,9 +139,9 @@ if [ "$PREVIOUS" = "$RELEASE" ]; then
   echo "Refusing to replace dependencies in the active production release" >&2
   exit 1
 fi
-# A failed prior install can leave a partial tree; remove only this inactive release's
-# dependencies before npm ci so npm never has to reconcile a corrupt node_modules tree.
-rm -rf -- "$RELEASE/node_modules"
+# npm ci removes the target release's existing node_modules tree itself.
+# Avoid a separate recursive deletion here: it can race with residual install activity
+# and fail with "Directory not empty", aborting an otherwise recoverable deployment.
 npm ci
 npm run build
 
