@@ -200,7 +200,7 @@ export function createCrawleeDaemon(options: DaemonOptions) {
         if (!stopping) await new Promise((resolve) => setTimeout(resolve, options.pollMs ?? 10_000));
         continue;
       }
-      seeds.sort((a, b) => a.hopDepth - b.hopDepth);
+      // Preserve the database's domain-first/base-before-path claim order.
       for (const seed of seeds) {
         if (stopping) break;
         try {
