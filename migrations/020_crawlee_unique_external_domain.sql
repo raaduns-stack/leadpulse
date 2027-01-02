@@ -16,7 +16,7 @@ WITH candidates AS (
              created_at ASC, id ASC
          ) AS position
     FROM seed_urls
-   WHERE hop_depth > 0 AND discovered_from IS NOT NULL
+   WHERE hop_depth > 0 AND discovered_from ~* '^https?://'
 )
 DELETE FROM seed_urls s USING candidates c
  WHERE s.id = c.id AND c.position > 1;
@@ -25,7 +25,7 @@ DELETE FROM seed_urls s USING candidates c
 WITH legacy AS (
   SELECT id, regexp_replace(url, '^(https?://)(www[.])?([^/:?#]+).*$','\1\3/') AS root_url
     FROM seed_urls
-   WHERE hop_depth > 0 AND discovered_from IS NOT NULL
+   WHERE hop_depth > 0 AND discovered_from ~* '^https?://'
 )
 DELETE FROM seed_urls crawl USING legacy l, seed_urls explicit
  WHERE crawl.id = l.id AND explicit.url = l.root_url
@@ -35,7 +35,7 @@ UPDATE seed_urls
    SET domain = lower(regexp_replace(domain, '^www[.]', '')),
        url = regexp_replace(url, '^(https?://)(www[.])?([^/:?#]+).*$','\1\3/'),
        discovery_source = 'crawl_external'
- WHERE hop_depth > 0 AND discovered_from IS NOT NULL;
+ WHERE hop_depth > 0 AND discovered_from ~* '^https?://';
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_seed_urls_crawl_external_domain
   ON seed_urls (domain)
