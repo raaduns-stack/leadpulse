@@ -19,10 +19,10 @@ test('PostgreSQL claims carry the exact database lease token', async () => {
   assert.equal(seed.id, '41');
   assert.equal(seed.leaseToken, leaseToken);
   assert.match(calls[2].sql, /queued_at::text AS lease_token/);
-  const domainOrder = calls[2].sql.indexOf('domain ASC');
-  const baseOrder = calls[2].sql.indexOf("CASE WHEN url ~ '^https?://[^/?#]+/?([?#].*)?$' THEN 0 ELSE 1 END");
-  const depthOrder = calls[2].sql.indexOf('hop_depth ASC');
-  assert.ok(domainOrder >= 0 && baseOrder > domainOrder && depthOrder > baseOrder);
+  const domainOrder = calls[2].sql.indexOf('ORDER BY domain ASC, base_priority ASC, hop_depth ASC, id ASC');
+  const finalOrder = calls[2].sql.indexOf('ORDER BY picked.domain ASC, picked.base_priority ASC, picked.hop_depth ASC, picked.id ASC');
+  assert.ok(domainOrder >= 0, 'claim selection groups seeds by domain and prioritizes base URLs');
+  assert.ok(finalOrder > domainOrder, 'returned leased rows preserve the database claim priority');
 });
 
 test('complete and fail are fenced by lease token and unexpired lease', async () => {
