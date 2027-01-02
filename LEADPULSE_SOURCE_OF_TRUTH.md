@@ -54,18 +54,18 @@ Expected local service ports from the specifications include dashboard `3000`, L
 
 
 ### 5.2 Seed URL uniqueness — CTO decision, 2027-01-02
-- The `seed_urls.url` value is globally unique across the entire table. The exact same URL must never be stored more than once, regardless of hop depth, campaign, source, status, or insertion process.
-- PostgreSQL enforces `UNIQUE (url)`; every seed insertion path uses `ON CONFLICT (url) DO NOTHING`. Application-level pre-checks are not a substitute for the database constraint.
-- Existing duplicate URL rows are consolidated by migration before the global unique constraint is installed. The migration preserves one canonical row per exact URL, preferring an actively leased row, then a completed row, then pending, then dead-letter/failed rows.
-
+- `seed_urls.id` remains the primary key. The exact `url` value is globally unique across all rows, regardless of hop depth, campaign, source, or status.
+- Serper result URLs and explicitly supplied URLs, including document deep links, remain independent crawl targets when their exact URL differs, even if another seed shares the domain.
+- Crawlee-discovered external seeds have an additional partial unique index on normalized `domain`, applying only to rows where `discovery_source = 'crawl_external'`.
+- Migration 019 enforces global exact-URL uniqueness. Migration 020 consolidates legacy Crawlee external discoveries and installs normalized-domain uniqueness.
 
 ### 5.3 Crawlee seed scheduling and domain isolation — CTO decision, 2027-01-02
-- **Domain-first priority:** For pending seeds belonging to the same hostname/domain, the normalized base-domain URL (root path, e.g. `https://example.com/`) is the preferred first crawl target. Path-level URLs discovered for that same domain are fallback work and are consumed only when the base-domain seed is not available for processing (for example, it is already leased, completed, or otherwise not claimable). A path-level URL must not be selected ahead of an available, claimable base-domain seed for that domain.
-- **Independent external-domain seeds:** When a page reveals a URL on a different domain, record/enqueue that external domain as an independent pending seed. Do not fetch or crawl that external URL as part of the current domain's crawl process. Its own independent seed is scheduled and crawled separately under the same domain-first rule.
-- **Preserve source seeds:** Direct URLs returned by Serper and other explicitly supplied seed URLs remain valid independent seeds and must not be discarded merely because another seed shares their domain. Domain-first scheduling changes processing priority, not seed-ingestion eligibility or seed identity.
-- **Boundary definition:** A crawl process is scoped to the domain of the seed it is processing. Same-domain discovered paths may be recorded as fallback seeds; cross-domain discoveries are recorded as independent seeds and are not followed by the current crawl.
-- **Conflict resolution:** Any older wording or implementation that either (a) prioritizes arbitrary URL paths ahead of an available base-domain seed, or (b) follows external-domain links inside the current domain's crawl, is superseded by this section. External-domain discovery and independent queuing must remain enabled.
-- **Status:** REQUIREMENT APPROVED; implementation and production verification are tracked separately. This documentation decision does not claim that the scheduler or crawler implementation has already been changed.
+- **One Crawlee-discovered seed per domain:** When a Crawlee page reveals one or more links to a different hostname, persist exactly one normalized root URL for that external hostname. Repeated links to different paths, from different parent pages, campaigns, or discovery paths must not create additional `crawl_external` seed rows for that normalized domain. Store the referring page in `discovered_from`.
+- **Preserve Serper and explicit URL targets:** Every distinct exact URL returned by Serper or explicitly supplied remains independently eligible for crawling, including direct PDF/XLS/XLSX/CSV deep links. These rows are subject to global `UNIQUE(url)` only, not the Crawlee external-domain unique index.
+- **Strict crawl boundary:** A Crawlee process follows only links whose hostname exactly matches the hostname of its seed. It must not fetch links to a different hostname, including sibling subdomains, within the current process. It records the external hostname as one independent root seed; that seed is claimed and crawled separately.
+- **Seed identity:** `seed_urls.id` is the primary key. Global exact-URL uniqueness applies to all rows; normalized-domain uniqueness applies only to `discovery_source = 'crawl_external'`.
+- **Conflict resolution:** This section supersedes older wording that allowed multiple Crawlee-discovered URL paths per external domain or allowed a current crawl to follow external links. External-domain discovery remains enabled; Serper deep links remain preserved.
+- **Status:** CTO APPROVED FOR IMPLEMENTATION (2027-01-02). Migration, crawler implementation, regression tests, and production verification are tracked against this contract.
 
 ## 5. Data, pipeline, and enrichment requirements
 

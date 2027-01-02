@@ -21,6 +21,8 @@
 | Source connector & SSRF | `migrations/005` defaults `mysql:3306`; PR #17 adds `SOURCE_CONNECTOR_PRIVATE_ALLOWLIST` + DNS pinning | Read-only `trustedg_alpha-marketing-saas.clients` (~3.18M rows) | Keep `SOURCE_CONNECTOR_LIVE_ACCESS_ENABLED=true` gate; verify engine/columns via read-only test. |
 | PM2 & workers | `npm run worker:discovery` | Draft `ecosystem.config.js` (`crawlee-daemon`, `enrich-worker`, `sender-relay`, `reply-poller`) | Reconcile against verified `dist/` artifacts during Gate 3/6. |
 
+> **Seed schema supersession (CTO decision, 2027-01-02):** The `seed_urls` row above is historical and no longer describes the current schema. Migration 019 enforces global `UNIQUE(url)`; migration 020 adds a partial unique index on normalized `domain` for `discovery_source = 'crawl_external'`. `id` remains the primary key. See `docs/SEED_URL_UNIQUENESS.md` and source-of-truth sections 5.2–5.3.
+
 ## 3. PR Triage & Merge Sequence
 1. Merge **PR #18** (root authority) and **PR #20** (`docs/` sync) once CI is green.
 2. Merge **PR #16** (deterministic CI + migration runner/checksums).

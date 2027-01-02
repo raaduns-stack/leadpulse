@@ -16,10 +16,9 @@
 
 ## Crawlee Seed Scheduling & Domain Isolation — CTO Decision (2027-01-02)
 
-The following requirements supplement the pipeline summary and are governed by section 5.3 of `LEADPULSE_SOURCE_OF_TRUTH.md`:
-
-- Schedule a normalized base-domain/root URL before path-level seed URLs for the same domain. Only use same-domain path URLs as fallback when the base-domain seed is not available for processing.
-- When a crawl discovers another domain, persist it as an independent pending seed. Do not follow or crawl that external domain within the current domain's crawl process.
-- Continue discovering and independently queuing external domains. Direct Serper URLs and other explicitly supplied seeds remain eligible independent seeds; do not deduplicate them away solely because their domain already has a seed.
-- This is a scheduling and crawl-boundary requirement, not permission to suppress external-domain discovery. Older conflicting descriptions are superseded by the requirements above.
-- **Status:** Requirement approved; implementation and production verification are not implied by this specification update.
+- `seed_urls.id` remains the primary key; `url` is globally unique across all sources.
+- Crawlee queues exactly one normalized root seed per external hostname using `discovery_source = 'crawl_external'`. Repeated links/paths/parents for that normalized domain do not create additional Crawlee seeds; `discovered_from` retains the referring page.
+- A Crawlee process follows only links whose hostname exactly matches its seed hostname. External hostnames, including sibling subdomains, are not fetched in that process; each external root seed is processed independently.
+- Distinct exact Serper result URLs and other explicitly supplied URLs remain independently crawlable, including document deep links, even when their domain already has a Crawlee external seed. They are governed by `UNIQUE(url)`, not the partial unique index on `crawl_external.domain`.
+- Migration 020 and its tests implement the external-domain uniqueness rule. Conflicting older notes are superseded by this contract.
+- **Status:** CTO-approved for implementation (2027-01-02).
