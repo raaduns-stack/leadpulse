@@ -28,24 +28,28 @@ export function createPostgresSeedSource(pool: Pool, options: { leaseSeconds?: n
            WHERE status = 'queued' AND lease_expires_at <= NOW()
         `);
         const result = await client.query(`
-          WITH picked AS (
-            SELECT id FROM seed_urls
+          WITH picked AS MATERIALIZED (
+            SELECT id, domain,
+                   CASE WHEN regexp_replace(url, '^https?://[^/]+', '') IN ('', '/') THEN 0 ELSE 1 END AS base_priority,
+                   hop_depth
+              FROM seed_urls
              WHERE status = 'pending' AND (queued_at IS NULL OR queued_at <= NOW())
-             ORDER BY
-               domain ASC,
-               CASE WHEN url ~ '^https?://[^/?#]+/?([?#].*)?$' THEN 0 ELSE 1 END ASC,
-               hop_depth ASC,
-               id ASC
+             ORDER BY domain ASC, base_priority ASC, hop_depth ASC, id ASC
              FOR UPDATE SKIP LOCKED
              LIMIT $1
+          ), updated AS (
+            UPDATE seed_urls AS seed
+               SET status = 'queued', queued_at = clock_timestamp(),
+                   lease_expires_at = clock_timestamp() + make_interval(secs => $2)
+              FROM picked
+             WHERE seed.id = picked.id
+            RETURNING seed.id, seed.url, seed.hop_depth, seed.source_client_id, seed.campaign_id, seed.keyword,
+                      seed.discovery_source, seed.discovered_from, seed.queued_at::text AS lease_token
           )
-          UPDATE seed_urls AS seed
-             SET status = 'queued', queued_at = clock_timestamp(),
-                 lease_expires_at = clock_timestamp() + make_interval(secs => $2)
-            FROM picked
-           WHERE seed.id = picked.id
-          RETURNING seed.id, seed.url, seed.hop_depth, seed.source_client_id, seed.campaign_id, seed.keyword,
-                    seed.discovery_source, seed.discovered_from, seed.queued_at::text AS lease_token
+          SELECT updated.*
+            FROM updated
+            JOIN picked ON picked.id = updated.id
+           ORDER BY picked.domain ASC, picked.base_priority ASC, picked.hop_depth ASC, picked.id ASC
         `, [Math.min(batchSize, Math.max(1, limit)), leaseSeconds]);
         await client.query('COMMIT');
         return result.rows.map(row => ({
