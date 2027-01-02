@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS seed_urls (
   completed_at TIMESTAMPTZ,
   last_error TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (url, hop_depth)
+  UNIQUE (url)
 );
 CREATE INDEX IF NOT EXISTS idx_seed_urls_poll ON seed_urls (status, hop_depth, id) WHERE status = 'pending';
 CREATE INDEX IF NOT EXISTS idx_seed_urls_recovery ON seed_urls (status, lease_expires_at) WHERE status = 'queued';
